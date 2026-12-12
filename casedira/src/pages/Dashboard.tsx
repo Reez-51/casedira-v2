@@ -1,10 +1,11 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import Avatar from '../component/Avatar'
 import EmptyState from '../component/EmptyState'
 import Pill from '../component/Pill'
 import ProgressBar from '../component/ProgressBar'
+import { PATHS } from '../routes'
 import { useApp } from '../state/AppContext'
 import { useCaseDrawer } from '../state/useCaseDrawer'
 import { initials } from '../utils'
@@ -29,12 +30,27 @@ const CARD_ART = [
 // Most urgent first: red, then amber, then everything else.
 const urgency = (tone: string) => (tone === 'b' ? 0 : tone === 'w' ? 1 : 2)
 
-const viewAllLink = 'ml-auto font-sans text-[15px] font-semibold text-brand'
 const heroButton = 'rounded-xl bg-green-100 px-6 py-[11px] font-semibold text-green-900 hover:bg-white'
+
+function SectionHeading({ children }: { children: ReactNode }) {
+  return <h2 className="mt-[30px] mb-3.5 flex items-center text-[25px]">{children}</h2>
+}
+
+function ViewAll({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      className="ml-auto font-sans text-[15px] font-semibold text-brand"
+      onClick={onClick}
+    >
+      View all
+    </button>
+  )
+}
 
 export default function Dashboard() {
   const {
-    dash, cases, actions, loading, cat, setCat, loc, q, queue, online,
+    dash, cases, actions, lateActions, loading, cat, setCat, loc, q, queue, online,
     syncNow, showToast,
   } = useApp()
   const { open } = useCaseDrawer()
@@ -81,8 +97,7 @@ export default function Dashboard() {
     )
     .sort((a, b) => urgency(a.tone) - urgency(b.tone))
 
-  const late = actions.filter((a) => a.late)
-  const top = late[0]
+  const top = lateActions[0]
   const pending = queue.filter((o) => o.state === 'pending').length
   const failed = queue.filter((o) => o.state === 'failed').length
 
@@ -99,34 +114,36 @@ export default function Dashboard() {
         </button>
       </div>
 
-      {!online ? (
+      {(!online || pending > 0 || failed > 0) && (
         <div className="mb-4 flex flex-wrap items-center gap-3 rounded-[14px] border border-warn/40 bg-warn-soft px-4 py-2.5 text-sm text-warn">
-          <span>
-            <b>You are offline.</b> Your cases are saved on this device. Follow-ups you write are
-            queued and sent automatically when signal returns.
-          </span>
+          {online ? (
+            <>
+              <span>
+                {failed ? `${failed} item needs review. ` : ''}
+                {pending ? `${pending} waiting to sync.` : ''}
+              </span>
+              <button
+                type="button"
+                className="ml-auto rounded-[10px] border border-warn/40 bg-surface px-3.5 py-1 text-ink"
+                onClick={syncNow}
+              >
+                Sync now
+              </button>
+            </>
+          ) : (
+            <span>
+              <b>You are offline.</b> Your cases are saved on this device. Follow-ups you write are
+              queued and sent automatically when signal returns.
+            </span>
+          )}
         </div>
-      ) : pending || failed ? (
-        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-[14px] border border-warn/40 bg-warn-soft px-4 py-2.5 text-sm text-warn">
-          <span>
-            {failed ? `${failed} item needs review. ` : ''}
-            {pending ? `${pending} waiting to sync.` : ''}
-          </span>
-          <button
-            type="button"
-            className="ml-auto rounded-[10px] border border-warn/40 bg-surface px-3.5 py-1 text-ink"
-            onClick={syncNow}
-          >
-            Sync now
-          </button>
-        </div>
-      ) : null}
+      )}
 
       <div className="grid grid-cols-[minmax(0,1fr)_340px] items-start gap-5 tablet:grid-cols-1">
         <section className="flex min-h-[300px] flex-col justify-end gap-1.5 overflow-hidden rounded-[22px] bg-hero p-[30px] text-white">
           <h2 className="text-[30px]">
-            {late.length
-              ? `${late.length} ${late.length > 1 ? 'cases need' : 'case needs'} you today`
+            {lateActions.length
+              ? `${lateActions.length} ${lateActions.length > 1 ? 'cases need' : 'case needs'} you today`
               : 'You are all caught up'}
           </h2>
           <p className="max-w-[560px] text-white/85">{answer ?? dash.summary}</p>
@@ -151,10 +168,7 @@ export default function Dashboard() {
 
         <section className="px-1 py-1.5">
           <h2 className="mb-3 flex items-center text-2xl">
-            My pending follow-ups{' '}
-            <button type="button" className={viewAllLink} onClick={() => navigate('/follow-ups')}>
-              View all
-            </button>
+            My pending follow-ups <ViewAll onClick={() => navigate(PATHS.followUps)} />
           </h2>
           {actions.length ? (
             actions.map((a) => {
@@ -183,7 +197,7 @@ export default function Dashboard() {
         </section>
       </div>
 
-      <h2 className="mt-[30px] mb-3.5 flex items-center text-[25px]">Case categories</h2>
+      <SectionHeading>Case categories</SectionHeading>
       <div className="flex flex-wrap gap-3">
         {CATS.map(([name, glyph]) => (
           <button
@@ -199,12 +213,9 @@ export default function Dashboard() {
         ))}
       </div>
 
-      <h2 className="mt-[30px] mb-3.5 flex items-center text-[25px]">
-        Your caseload{' '}
-        <button type="button" className={viewAllLink} onClick={() => setCat('All')}>
-          View all
-        </button>
-      </h2>
+      <SectionHeading>
+        Your caseload <ViewAll onClick={() => setCat('All')} />
+      </SectionHeading>
       <div className="grid grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-4">
         {rows.length ? (
           rows.map((c, i) => (

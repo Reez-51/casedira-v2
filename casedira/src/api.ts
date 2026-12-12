@@ -87,13 +87,22 @@ async function request<T>(
   return res.json() as Promise<T>
 }
 
+const post = <T>(path: string, body: unknown) => request<T>(path, { method: 'POST', body })
+
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
+
+/** The real request, or (while CONFIG.USE_MOCK) the mock value after an optional fake delay. */
+function respond<T>(live: () => Promise<T>, mock: () => T, delay = 0): Promise<T> {
+  if (!CONFIG.USE_MOCK) return live()
+  return delay ? wait(delay).then(mock) : Promise.resolve(mock())
+}
 
 const MOCK: {
   dash: DashboardData
   cases: Case[]
   actions: Action[]
   draft: string
+  answer: string
 } = {
   dash: {
     active: 7,
@@ -184,49 +193,42 @@ const MOCK: {
   ],
   draft:
     'Dear client,\n\nThank you for your patience. We have asked the land office for the next steps and will update you by Friday. Please bring any old survey papers to our next meeting.\n\nKind regards,\nAmina Okafor, Community Paralegal',
+  answer:
+    'Based on your open cases, Mwangi family is the most urgent: the registrar needs a certified survey map by Friday. The family keeps an older map at the chief’s office, so a visit there would resolve it.',
 }
 
 export const api = {
-  sync: async (ops: QueueOp[]): Promise<{ results: SyncResult[] }> => {
-    if (!CONFIG.USE_MOCK) return request('/sync', { method: 'POST', body: { ops } })
-    await wait(1000)
-    return { results: ops.map((o) => ({ id: o.id, status: 'ok' as const })) }
-  },
+  sync: (ops: QueueOp[]) =>
+    respond(
+      () => post<{ results: SyncResult[] }>('/sync', { ops }),
+      () => ({ results: ops.map((o) => ({ id: o.id, status: 'ok' as const })) }),
+      1000,
+    ),
 
-  dash: async (): Promise<DashboardData> => {
-    if (!CONFIG.USE_MOCK) return request('/dashboard')
-    await wait(500)
-    return MOCK.dash
-  },
+  dash: () => respond(() => request<DashboardData>('/dashboard'), () => MOCK.dash, 500),
 
-  cases: async (): Promise<Case[]> => (CONFIG.USE_MOCK ? MOCK.cases : request('/cases')),
+  cases: () => respond(() => request<Case[]>('/cases'), () => MOCK.cases),
 
-  actions: async (): Promise<Action[]> => (CONFIG.USE_MOCK ? MOCK.actions : request('/actions')),
+  actions: () => respond(() => request<Action[]>('/actions'), () => MOCK.actions),
 
-  draft: async (id: string, lang: string): Promise<{ text: string }> => {
-    if (!CONFIG.USE_MOCK) {
-      return request('/cases/' + id + '/followup-draft', { method: 'POST', body: { lang } })
-    }
-    await wait(900)
-    return { text: MOCK.draft }
-  },
+  draft: (id: string, lang: string) =>
+    respond(
+      () => post<{ text: string }>(`/cases/${id}/followup-draft`, { lang }),
+      () => ({ text: MOCK.draft }),
+      900,
+    ),
 
-  saveFollowup: async (id: string, text: string): Promise<{ ok: boolean }> => {
-    if (!CONFIG.USE_MOCK) {
-      return request('/cases/' + id + '/followups', { method: 'POST', body: { text } })
-    }
-    await wait(300)
-    return { ok: true }
-  },
+  saveFollowup: (id: string, text: string) =>
+    respond(
+      () => post<{ ok: boolean }>(`/cases/${id}/followups`, { text }),
+      () => ({ ok: true }),
+      300,
+    ),
 
-  ask: async (question: string): Promise<{ answer: string }> => {
-    if (!CONFIG.USE_MOCK) {
-      return request('/assistant/ask', { method: 'POST', body: { question } })
-    }
-    await wait(900)
-    return {
-      answer:
-        'Based on your open cases, Mwangi family is the most urgent: the registrar needs a certified survey map by Friday. The family keeps an older map at the chief’s office, so a visit there would resolve it.',
-    }
-  },
+  ask: (question: string) =>
+    respond(
+      () => post<{ answer: string }>('/assistant/ask', { question }),
+      () => ({ answer: MOCK.answer }),
+      900,
+    ),
 }

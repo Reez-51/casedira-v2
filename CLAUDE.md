@@ -9,10 +9,11 @@ cd casedira
 npm run dev       # Vite dev server (HMR)
 npm run build     # tsc -b && vite build  (typecheck is part of the build)
 npm run lint      # eslint .
+npm test          # node --test tests/  (unit tests for the URL params core)
 npm run preview   # serve the production build
 ```
 
-There is no test script. Verify changes with `npm run lint && npm run build`, and by running the app.
+`npm test` uses Node's built-in test runner and runs the `.ts` files directly (needs a Node with TypeScript type-stripping, 22.18+). It covers `src/url/params.ts` only; nothing else has tests yet. Verify changes with `npm run lint && npm run build && npm test`, and by running the app.
 
 ## Stack
 
@@ -31,13 +32,19 @@ The only remaining use is the original offline queue and data cache in `src/stat
 ```
 src/
   main.tsx            BrowserRouter + StrictMode
-  App.tsx             <AppProvider> + all <Routes>
+  App.tsx             <AppProvider> + <Routes>, generated from routes.ts
+  routes.ts           THE list of pages (path, label, icon, page kind): sidebar, router and search all read it
+  hooks/              useDocumentEvent (document listeners with fresh handlers)
   api.ts              API layer, types, CONFIG, mock data
   utils.ts            initials(), uid()
   state/
     AppContext.ts     context + useApp() hook
     AppProvider.tsx   all shared state (data, filters, drafts, offline queue, sync, toast)
-    useCaseDrawer.ts  open case lives in the URL: ?case=NM-101
+    useCaseDrawer.ts  open case lives in the URL: ?case=NM-101 (built on src/url)
+  url/                URL query-string state engine (see "URL state" below)
+    params.ts         pure core: codecs, defineParams, parse/apply (no React, unit-tested)
+    useUrlParams.ts   the hooks: useUrlParams(schema), useUrlParam(schema, key)
+    index.ts          import from '../url', not from the files
   store/              Redux Toolkit + RTK Query (see "Server state" below)
     store.ts          configureStore, RootState / AppDispatch
     apiSlice.ts       the one createApi (no endpoints yet)
@@ -50,8 +57,43 @@ src/
 ```
 
 - `Layout` renders the shell and an `<Outlet>`. `CaseDrawer` and `Toast` sit outside the page so they work on every route.
-- `/`, `/cases` and `/follow-ups` all render `Dashboard` on purpose. The other sidebar routes are `Placeholder` pages until the backend exists.
+- **Adding or renaming a page is one entry in `src/routes.ts`**: the sidebar link, the route and the search-redirect list all derive from it. Never hard-code a path string elsewhere; use `PATHS.*`. `page: 'caseList'` renders `Dashboard` (`/`, `/cases` and `/follow-ups` share it on purpose); `'placeholder'` pages are stand-ins until the backend exists.
+- "Overdue" is derived once, as `lateActions` in `useApp()`. The sidebar badge, the bell badge and the dashboard headline all read it. Don't re-filter `actions` or hard-code counts.
+- To listen to `document` events in a component, use `useDocumentEvent` rather than hand-rolling add/removeEventListener effects.
 - Components read shared state through `useApp()`. Add new shared state to `AppProvider`, not to ad-hoc module globals.
+
+## URL state (`src/url`)
+
+Anything that should survive a refresh or be shareable as a link (open case, filters, page, sort...) lives in the query string, and **all of it goes through `src/url`**. ESLint bans importing `useSearchParams` / `createSearchParams` from `react-router(-dom)` anywhere except `src/url/**`. Don't hand-parse `window.location.search` either.
+
+```ts
+// 1. Declare the params once, at module level. The name is just a label for error messages.
+export const caseFilters = defineParams('caseFilters', {
+  q: param.string(''),
+  page: param.int(1, { min: 1, max: 1000, history: 'push' }),
+  sort: param.oneOf(['new', 'old'], 'new'),
+  mine: param.bool(false),
+  tag: param.list<string>([], { max: 10 }),
+})
+
+// 2. Use it. `values` is typed and always valid.
+const [{ q, page }, setFilters] = useUrlParams(caseFilters)
+setFilters({ q: 'land', page: 1 })               // several keys at once
+setFilters((prev) => ({ page: prev.page + 1 }))  // from the latest value
+setFilters({ q: undefined })                     // back to default (removed from the URL)
+```
+
+- **The URL is untrusted input.** Parsing never throws: a missing, malformed, too long, out-of-range or non-allowed value becomes the param's default. Ints are clamped to `min`/`max`; strings have `maxLength` (200) and an optional `pattern`; lists are de-duplicated and capped. Give an id-like param a `pattern`.
+- **Defaults are omitted from the URL**, so links stay short (`/cases` and `/cases?page=1` are the same state).
+- **One schema owns each key.** `defineParams` throws if two schemas use the same key name. Redefining the same schema name is allowed (hot reload). Put a feature's schema next to the feature, and add a prefix to a key if it could collide.
+- **Other params, the path and the `#hash` are never touched.** Setting is done on the live `window.location.search`, so several `set` calls in one event (even from different components and schemas) all land instead of overwriting each other.
+- **Setting a value that changes nothing does not touch history.**
+- **History mode is per param**: `history: 'replace'` (default; typing, toggles) or `'push'` (page, tabs: the Back button undoes it). A single `set` call that changes any `'push'` param pushes one entry, so it is one Back step. Separate `set` calls each decide on their own, so `replace`-mode ones in the same handler rewrite the current entry before a later `push`. To make several params one Back step, change them in **one** call. `set(patch, { replace })` overrides the choice.
+- **Don't compare URL strings.** The same state can be written in different key orders (a single call always writes in schema order, separate calls in call order). Compare parsed values (`changedKeys`) or read the hook's values.
+- `values` only gets a new identity when that schema's own params change, so it is safe in dependency arrays.
+- **Router assumption:** the hook relies on `BrowserRouter` updating `window.location` synchronously. If the app moves to a data router (`createBrowserRouter`), re-check the same-tick batching first.
+- **Tested how:** `tests/params.test.ts` covers the pure core. The hook's browser behaviour (batching, history, preservation, hostile URLs) was checked with a throwaway Puppeteer probe that was not committed, so there is no regression test for it yet. A change to `useUrlParams.ts` needs checking in a browser.
+- Today only the case drawer (`?case=`) uses it. The dashboard filters (`cat`, `loc`, `q`) still live in `AppProvider`. Moving them to the URL changes behaviour (they are currently kept when you switch route), so it needs a decision first.
 
 ## Server state (Redux Toolkit + RTK Query)
 
@@ -70,7 +112,7 @@ src/
 
 ## Offline-first behaviour (the core design)
 
-- **Mock vs real API:** `CONFIG.USE_MOCK` in `src/api.ts` is `true`. Set it to `false` and point `CONFIG.API_BASE` at the backend. The expected endpoints are documented at the top of `api.ts`.
+- **Mock vs real API:** `CONFIG.USE_MOCK` in `src/api.ts` is `true`. Set it to `false` and point `CONFIG.API_BASE` at the backend. Each method is `respond(live, mock, delay)`; add new endpoints the same way (and `post()` for POSTs) instead of repeating the mock/live branch. The expected endpoints are documented at the top of `api.ts`.
 - **Queue (legacy, still on `localStorage`):** follow-ups written offline, or that fail to send, become ops in `localStorage` (`nm_queue_v1`). `sync()` posts pending ops to `POST /sync`. Ops the server rejects stay as `failed` ("Needs review") until the user retries or removes them. The server must treat an op `id` it has already applied as a no-op.
 - **Cache (legacy, still on `localStorage`):** the last successful load is cached in `localStorage` (`nm_cache_v1`) and shown if the server is unreachable.
 - **"Online"** means `net && navigator.onLine`. `net` is the "Simulate offline" switch in the user menu. Use `online` from `useApp()`, not `navigator.onLine`.
@@ -84,7 +126,7 @@ All styling is Tailwind utilities in the JSX. **Do not add component classes (`.
   - `@theme` holds the static tokens: `primary`, `primary-2`, the `font-sans` / `font-display` fonts, the `bg-hero` gradient and `animate-shimmer`.
   - The theme-aware colours are CSS variables on `:root` (with dark values), exposed through `@theme inline` as `canvas`, `surface`, `soft`, `line`, `ink`, `mute`, `brand`, `brand-soft`, `ok`/`warn`/`bad` and their `-soft` variants. Use them as `bg-surface`, `text-mute`, `border-line`, `text-brand`, and so on. They flip in dark mode automatically, so don't add `dark:` variants for them.
   - To change the palette, edit those values. Never hard-code hex in components, except deliberate one-offs such as the card art gradients.
-- **Dark mode** follows `prefers-color-scheme`, unless `<html data-theme="light|dark">` forces it.
+- **Dark mode** follows `prefers-color-scheme`, unless `<html data-theme="light|dark">` forces it. That rule is a single custom `dark` variant in `index.css`: the palette is written once inside `@variant dark { ... }`, and `dark:` utilities use the same rule. Don't copy the palette into a second block.
 - **Breakpoints** are desktop-first custom variants: `tablet:` (max 1100px) and `phone:` (max 860px). They are not Tailwind's default min-width `md:`/`lg:`.
 - **Reusable pieces** are React components, not `@apply`: `Button` (variants `default`/`primary`/`accent`), `Pill`, `Avatar`, `ProgressBar`, `EmptyState`. Their `className` prop is only for layout add-ons such as margins. Don't use it to override a variant, because Tailwind has no class-merging helper here and the winner is decided by stylesheet order, not class order.
 - **Active nav item:** styled with `aria-[current=page]:`. `NavLink` sets `aria-current` automatically, so don't replace it with plain links. Pressed category chips use `aria-pressed:`.
@@ -101,6 +143,6 @@ All styling is Tailwind utilities in the JSX. **Do not add component classes (`.
 
 ## Notes
 
-- `src/component/app.js` is the original vanilla-JS version of the app. It is **not imported anywhere** and is kept only as a reference. Don't edit it. Delete it once it's no longer needed.
+- The original vanilla-JS version of the app (`src/component/app.js`) was removed as a duplicate of the React app. It's still in git history (`git show 8b8c078:casedira/src/component/app.js`) if you need to compare behaviour.
 - Production hosting needs a rewrite rule that serves `index.html` for unknown paths, so deep links like `/cases` survive a refresh. `npm run dev` already does this.
 - `casedira/README.md` is still the default Vite template text.

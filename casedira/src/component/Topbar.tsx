@@ -1,19 +1,25 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
+import { useDocumentEvent } from '../hooks/useDocumentEvent'
+import { CASE_LIST_PATHS, PATHS } from '../routes'
 import { useApp } from '../state/AppContext'
 import Avatar from './Avatar'
 
 const AREAS = ['All areas', 'Kilifi', 'Riverside', 'Kisumu', 'Nakuru']
-// Routes that show the case list. Typing in search from anywhere else jumps back to it.
-const CASE_LIST_PATHS = ['/', '/cases', '/follow-ups']
 
 function greeting() {
   const h = new Date().getHours()
   return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'
 }
 
+function overdueMessage(n: number) {
+  if (n === 0) return 'No overdue follow-ups'
+  return n === 1 ? '1 follow-up is overdue' : `${n} follow-ups are overdue`
+}
+
 export default function Topbar() {
-  const { q, setQ, loc, setLoc, online, net, syncing, toggleNet, showToast } = useApp()
+  const { q, setQ, loc, setLoc, online, net, syncing, toggleNet, showToast, lateActions } =
+    useApp()
   const navigate = useNavigate()
   const { pathname } = useLocation()
 
@@ -21,32 +27,28 @@ export default function Topbar() {
   const [popOpen, setPopOpen] = useState(false)
   const searchRef = useRef<HTMLInputElement>(null)
   const userRef = useRef<HTMLDivElement>(null)
+  const overdue = lateActions.length
 
   // Ctrl/Cmd + K focuses the search box.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault()
-        searchRef.current?.focus()
-      }
+  useDocumentEvent('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault()
+      searchRef.current?.focus()
     }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [])
+  })
 
   // Clicking anywhere outside the user chip closes its menu.
-  useEffect(() => {
-    if (!popOpen) return
-    const onClick = (e: MouseEvent) => {
+  useDocumentEvent(
+    'click',
+    (e) => {
       if (!userRef.current?.contains(e.target as Node)) setPopOpen(false)
-    }
-    document.addEventListener('click', onClick)
-    return () => document.removeEventListener('click', onClick)
-  }, [popOpen])
+    },
+    popOpen,
+  )
 
   const onSearch = (value: string) => {
     setQ(value)
-    if (!CASE_LIST_PATHS.includes(pathname)) navigate('/')
+    if (!CASE_LIST_PATHS.includes(pathname)) navigate(PATHS.home)
   }
 
   const flipNet = () => {
@@ -94,12 +96,14 @@ export default function Topbar() {
         type="button"
         className="relative size-[46px] rounded-full bg-brand-soft text-lg text-brand"
         aria-label="Notifications"
-        onClick={() => showToast('2 follow-ups are overdue')}
+        onClick={() => showToast(overdueMessage(overdue))}
       >
         ♪
-        <b className="absolute top-1.5 right-1.5 rounded-full bg-bad px-[5px] text-[11px] text-white">
-          2
-        </b>
+        {overdue > 0 && (
+          <b className="absolute top-1.5 right-1.5 rounded-full bg-bad px-[5px] text-[11px] text-white">
+            {overdue}
+          </b>
+        )}
       </button>
 
       <div ref={userRef} className="relative">

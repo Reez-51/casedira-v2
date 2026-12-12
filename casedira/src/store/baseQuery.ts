@@ -21,10 +21,15 @@ export const API_BASE: string = import.meta.env.VITE_API_BASE ?? '/api/v1'
 /** TODO(routes): confirm the refresh endpoint, its request body and its response shape. */
 const REFRESH_PATH = '/auth/refresh'
 
+// The one place that casts the untyped `getState()` to our RootState.
+type HasState = Pick<BaseQueryApi, 'getState'>
+const accessTokenOf = ({ getState }: HasState) => selectAccessToken(getState() as RootState)
+const refreshTokenOf = ({ getState }: HasState) => selectRefreshToken(getState() as RootState)
+
 const rawBaseQuery = fetchBaseQuery({
   baseUrl: API_BASE,
-  prepareHeaders: (headers, { getState }) => {
-    const token = selectAccessToken(getState() as RootState)
+  prepareHeaders: (headers, api) => {
+    const token = accessTokenOf(api)
     if (token) headers.set('Authorization', 'Bearer ' + token)
     return headers
   },
@@ -47,7 +52,7 @@ async function refreshTokens(
   api: BaseQueryApi,
   extraOptions: Parameters<typeof rawBaseQuery>[2],
 ) {
-  const refreshToken = selectRefreshToken(api.getState() as RootState)
+  const refreshToken = refreshTokenOf(api)
   if (!refreshToken) {
     api.dispatch(loggedOut())
     return
@@ -78,7 +83,7 @@ export const baseQueryWithReauth: BaseQueryFn<
   // If a refresh is in progress, don't send a request that is about to be rejected.
   await mutex.waitForUnlock()
 
-  const tokenUsed = selectAccessToken(api.getState() as RootState)
+  const tokenUsed = accessTokenOf(api)
   const result = await rawBaseQuery(args, api, extraOptions)
 
   // Only an authenticated request can be "re-authenticated". A 401 on a request that sent no
@@ -92,7 +97,7 @@ export const baseQueryWithReauth: BaseQueryFn<
     try {
       // Another request may have refreshed while ours was in flight. Refresh only if the
       // token is still the one that just failed.
-      if (selectAccessToken(api.getState() as RootState) === tokenUsed) {
+      if (accessTokenOf(api) === tokenUsed) {
         await refreshTokens(api, extraOptions)
       }
     } finally {
@@ -101,7 +106,7 @@ export const baseQueryWithReauth: BaseQueryFn<
   }
 
   // Retry once, and only if we actually have a different token to try.
-  const tokenNow = selectAccessToken(api.getState() as RootState)
+  const tokenNow = accessTokenOf(api)
   if (!tokenNow || tokenNow === tokenUsed) return result
   return rawBaseQuery(args, api, extraOptions)
 }

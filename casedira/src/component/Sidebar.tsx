@@ -1,34 +1,20 @@
 import { NavLink } from 'react-router-dom'
+import { APP_ROUTES, PATHS, type AppRoute } from '../routes'
+import { useApp } from '../state/AppContext'
 
-interface NavItem {
-  to: string
-  icon: string
-  label: string
-  badge?: number
-  end?: boolean
-}
+const MAIN_ROUTES = APP_ROUTES.filter((r) => !r.footer)
+const FOOTER_ROUTES = APP_ROUTES.filter((r) => r.footer)
 
-const NAV: NavItem[] = [
-  { to: '/', icon: '⬢', label: 'Dashboard', end: true },
-  { to: '/cases', icon: '▤', label: 'Cases' },
-  { to: '/follow-ups', icon: '↻', label: 'Follow-ups', badge: 2 },
-  { to: '/community-members', icon: '☺', label: 'Community members' },
-  { to: '/intake-links', icon: '⛓', label: 'Intake links' },
-  { to: '/settings', icon: '⚙', label: 'Settings' },
-  { to: '/faq', icon: '?', label: 'FAQ' },
-  { to: '/help', icon: '✆', label: 'Contact us / Help' },
-]
-
-function NavItemLink({ to, icon, label, badge, end }: NavItem) {
+function NavItem({ route, badge }: { route: AppRoute; badge?: number }) {
   // NavLink sets aria-current="page" on the active link; the aria-[current=page] classes style it.
   return (
     <NavLink
-      to={to}
-      end={end}
+      to={route.path}
+      end={route.path === PATHS.home}
       className="flex items-center gap-[22px] rounded-[14px] px-5 py-4 text-left text-[17px] font-normal transition-colors duration-150 hover:bg-line aria-[current=page]:bg-brand-soft aria-[current=page]:text-brand phone:px-3.5 phone:py-2.5 phone:whitespace-nowrap"
     >
-      <i className="w-5 shrink-0 text-center text-brand not-italic">{icon}</i>
-      {label}
+      <i className="w-5 shrink-0 text-center text-brand not-italic">{route.icon}</i>
+      {route.label}
       {badge ? (
         <span className="ml-auto rounded-full bg-primary px-2 text-xs font-semibold text-white">
           {badge}
@@ -39,6 +25,8 @@ function NavItemLink({ to, icon, label, badge, end }: NavItem) {
 }
 
 export default function Sidebar() {
+  const { lateActions } = useApp()
+
   return (
     <aside className="sticky top-5 flex h-[calc(100vh-68px)] flex-col gap-1.5 overflow-auto rounded-[22px] bg-soft px-3.5 py-6 phone:static phone:h-auto phone:flex-row phone:overflow-x-auto phone:rounded-2xl phone:p-2">
       <div className="pt-1.5 pb-7 text-center text-brand phone:hidden">
@@ -59,12 +47,18 @@ export default function Sidebar() {
         <b className="font-display text-2xl/tight font-bold tracking-[0.06em]">CASEDIRA</b>
       </div>
 
-      {NAV.map((item) => (
-        <NavItemLink key={item.to} {...item} />
+      {MAIN_ROUTES.map((route) => (
+        <NavItem
+          key={route.path}
+          route={route}
+          badge={route.overdueBadge ? lateActions.length : undefined}
+        />
       ))}
 
       <div className="flex-1 phone:hidden" />
-      <NavItemLink to="/logout" icon="⏻" label="Log out" />
+      {FOOTER_ROUTES.map((route) => (
+        <NavItem key={route.path} route={route} />
+      ))}
     </aside>
   )
 }

@@ -1,28 +1,17 @@
 import { useCallback } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { defineParams, param, useUrlParams } from '../url'
 
-/** The open case lives in the URL (?case=NM-101) so it can be linked to and survives a refresh. */
+/** `?case=NM-101`. The pattern keeps junk (`?case=<script>`) from ever reaching the app as an id. */
+export const drawerParams = defineParams('drawer', {
+  case: param.string(null, { pattern: /^[\w-]{1,64}$/ }),
+})
+
+/** The open case lives in the URL so it can be linked to and survives a refresh. */
 export function useCaseDrawer() {
-  const [params, setParams] = useSearchParams()
-  const caseId = params.get('case')
+  const [{ case: caseId }, setParams] = useUrlParams(drawerParams)
 
-  const open = useCallback(
-    (id: string) => setParams({ case: id }, { replace: true }),
-    [setParams],
-  )
-
-  const close = useCallback(
-    () =>
-      setParams(
-        (prev) => {
-          const next = new URLSearchParams(prev)
-          next.delete('case')
-          return next
-        },
-        { replace: true },
-      ),
-    [setParams],
-  )
+  const open = useCallback((id: string) => setParams({ case: id }), [setParams])
+  const close = useCallback(() => setParams({ case: null }), [setParams])
 
   return { caseId, open, close }
 }

@@ -8,6 +8,8 @@ export interface AppContextValue {
   dash: DashboardData
   cases: Case[]
   actions: Action[]
+  /** `actions` that are overdue. The one source for every "overdue" badge and message. */
+  lateActions: Action[]
   loading: boolean
 
   /* filters shared by the top bar and the dashboard */

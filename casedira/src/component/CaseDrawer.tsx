@@ -1,10 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { api, type Case } from '../api'
+import { useDocumentEvent } from '../hooks/useDocumentEvent'
 import { useApp } from '../state/AppContext'
 import { useCaseDrawer } from '../state/useCaseDrawer'
 import Button from './Button'
 import Pill from './Pill'
 import ProgressBar from './ProgressBar'
+
+const BUTTON_ROW = 'my-3 flex flex-wrap gap-2'
 
 export default function CaseDrawer() {
   const { caseId, close } = useCaseDrawer()
@@ -21,13 +24,9 @@ export default function CaseDrawer() {
   const [drafting, setDrafting] = useState(false)
 
   // Esc closes the drawer.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') close()
-    }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [close])
+  useDocumentEvent('keydown', (e) => {
+    if (e.key === 'Escape') close()
+  })
 
   const draft = c ? drafts[c.id] : undefined
   const ops = c ? queue.filter((o) => o.caseId === c.id) : []
@@ -53,18 +52,18 @@ export default function CaseDrawer() {
     if (!c) return
     const id = c.id
     const text = draft ?? ''
-    clearDraft(id)
-    if (online) {
-      try {
-        await api.saveFollowup(id, text)
-        showToast('Follow-up sent')
-      } catch {
-        enqueue({ type: 'followup', caseId: id, payload: { text } })
-        showToast('No signal. Saved to send later.')
-      }
-    } else {
+    const saveForLater = (message: string) => {
       enqueue({ type: 'followup', caseId: id, payload: { text } })
-      showToast('Offline. Saved to send when signal returns.')
+      showToast(message)
+    }
+
+    clearDraft(id)
+    if (!online) return saveForLater('Offline. Saved to send when signal returns.')
+    try {
+      await api.saveFollowup(id, text)
+      showToast('Follow-up sent')
+    } catch {
+      saveForLater('No signal. Saved to send later.')
     }
   }
 
@@ -126,7 +125,7 @@ export default function CaseDrawer() {
             </>
           )}
 
-          <div className="my-3 flex flex-wrap gap-2">
+          <div className={BUTTON_ROW}>
             <Button variant="primary" disabled={drafting} onClick={onDraft}>
               {drafting
                 ? 'Drafting…'
@@ -144,7 +143,7 @@ export default function CaseDrawer() {
                 value={draft}
                 onChange={(e) => setDraft(c.id, e.target.value)}
               />
-              <div className="my-3 flex flex-wrap gap-2">
+              <div className={BUTTON_ROW}>
                 <Button variant="accent" onClick={onSave}>
                   Save and send
                 </Button>

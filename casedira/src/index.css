@@ -50,6 +50,20 @@
 @custom-variant tablet (@media (max-width: 1100px));
 @custom-variant phone (@media (max-width: 860px));
 
+/* Dark mode follows the OS, unless <html data-theme="light"> opts out;
+   <html data-theme="dark"> forces it. Defined once here so `dark:` means the same
+   everywhere, including the palette below. */
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:not([data-theme="light"], [data-theme="light"] *)) {
+      @slot;
+    }
+  }
+}
+
 @layer base {
   :root {
     color-scheme: light;
@@ -70,11 +84,8 @@
     --warn-soft: #fbefd6;
     --bad: #b3392f;
     --bad-soft: #fbe1de;
-  }
 
-  /* Dark: follows the OS unless data-theme="light"; data-theme="dark" forces it. */
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) {
+    @variant dark {
       color-scheme: dark;
       --canvas: #0b0c0d;
       --surface: #16181a;
@@ -92,23 +103,6 @@
       --bad-soft: #432522;
     }
   }
-  :root[data-theme="dark"] {
-    color-scheme: dark;
-    --canvas: #0b0c0d;
-    --surface: #16181a;
-    --soft: #202327;
-    --line: #2c2f33;
-    --ink: #f1f1f1;
-    --mute: #9aa0a6;
-    --brand: #4ade80;
-    --brand-soft: #143d26;
-    --ok: #6fd3ac;
-    --ok-soft: #1b3b30;
-    --warn: #f6d9a8;
-    --warn-soft: #40331b;
-    --bad: #ff9a8f;
-    --bad-soft: #432522;
-  }
 
   html {
     scroll-padding-top: env(safe-area-inset-top, 0px);
@@ -119,9 +113,8 @@
     font-size: 15px;
     line-height: 1.5;
     padding: 20px;
-  }
-  @media (max-width: 860px) {
-    body {
+
+    @variant phone {
       padding: 8px;
     }
   }

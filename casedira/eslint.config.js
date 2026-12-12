@@ -37,6 +37,31 @@ export default defineConfig([
     },
   },
   {
+    // All URL query-string state goes through the engine in src/url (see CLAUDE.md "URL state").
+    // The engine itself is the only place allowed to touch the router's search params.
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/url/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: 'react-router-dom',
+              importNames: ['useSearchParams', 'createSearchParams'],
+              message: 'Read and write URL params through src/url (defineParams + useUrlParams).',
+            },
+            {
+              name: 'react-router',
+              importNames: ['useSearchParams', 'createSearchParams'],
+              message: 'Read and write URL params through src/url (defineParams + useUrlParams).',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // LEGACY EXCEPTION: the original offline queue + data cache still use localStorage.
     // Remove this block when AppProvider is migrated off it.
     files: ['src/state/AppProvider.tsx'],

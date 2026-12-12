@@ -50,14 +50,25 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const [toast, setToast] = useState({ message: '', on: false })
 
-  /* ----- toast ----- */
+  const lateActions = useMemo(() => actions.filter((a) => a.late), [actions])
+
+  // Timers started below; both are cancelled together when the provider unmounts.
   const toastTimer = useRef<number | undefined>(undefined)
+  const retryTimer = useRef<number | undefined>(undefined)
+  useEffect(
+    () => () => {
+      window.clearTimeout(toastTimer.current)
+      window.clearTimeout(retryTimer.current)
+    },
+    [],
+  )
+
+  /* ----- toast ----- */
   const showToast = useCallback((message: string) => {
     window.clearTimeout(toastTimer.current)
     setToast({ message, on: true })
     toastTimer.current = window.setTimeout(() => setToast((t) => ({ ...t, on: false })), 2400)
   }, [])
-  useEffect(() => () => window.clearTimeout(toastTimer.current), [])
 
   /* ----- queue ----- */
   // The ref always holds the newest queue so sync() can read it right after an update.
@@ -86,7 +97,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   /* ----- sync ----- */
   const syncingRef = useRef(false)
-  const retryTimer = useRef<number | undefined>(undefined)
   const syncRef = useRef<() => Promise<void>>(async () => {})
 
   const sync = useCallback(async () => {
@@ -129,7 +139,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const id = window.setTimeout(() => void sync(), 0)
     return () => window.clearTimeout(id)
   }, [sync])
-  useEffect(() => () => window.clearTimeout(retryTimer.current), [])
 
   const syncNow = useCallback(() => {
     updateQueue((ops) => ops.map((o) => (o.state === 'failed' ? { ...o, state: 'pending' } : o)))
@@ -153,25 +162,25 @@ export function AppProvider({ children }: { children: ReactNode }) {
   /* ----- initial load (falls back to the last cached copy) ----- */
   useEffect(() => {
     let cancelled = false
+    const apply = ([d, c, a]: [DashboardData, Case[], Action[]]) => {
+      setDash(d)
+      setCases(c)
+      setActions(a)
+    }
     ;(async () => {
       try {
-        const [d, c, a] = await Promise.all([api.dash(), api.cases(), api.actions()])
+        const data = await Promise.all([api.dash(), api.cases(), api.actions()])
         if (cancelled) return
-        setDash(d)
-        setCases(c)
-        setActions(a)
+        apply(data)
         try {
-          localStorage.setItem(CKEY, JSON.stringify([d, c, a]))
+          localStorage.setItem(CKEY, JSON.stringify(data))
         } catch {
           /* cache is best-effort */
         }
       } catch {
         if (cancelled) return
         try {
-          const [d, c, a] = JSON.parse(localStorage.getItem(CKEY) ?? 'null')
-          setDash(d)
-          setCases(c)
-          setActions(a)
+          apply(JSON.parse(localStorage.getItem(CKEY) ?? 'null'))
         } catch {
           /* nothing cached yet */
         }
@@ -204,6 +213,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       dash: dash ?? NO_DATA,
       cases,
       actions,
+      lateActions,
       loading,
       cat,
       setCat,
@@ -226,7 +236,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       showToast,
     }),
     [
-      dash, cases, actions, loading, cat, loc, q, drafts, setDraft, clearDraft,
+      dash, cases, actions, lateActions, loading, cat, loc, q, drafts, setDraft, clearDraft,
       online, net, toggleNet, syncing, queue, enqueue, removeOp, syncNow, toast, showToast,
     ],
   )
