@@ -1,0 +1,156 @@
+@import "tailwindcss";
+
+/* ==========================================================================
+   CaseDira design tokens. Everything visual is built from these + utilities.
+   Change a colour here and it changes everywhere (including dark mode).
+   ========================================================================== */
+
+/* Static tokens -> utilities such as bg-primary, font-display, bg-hero, animate-shimmer */
+@theme {
+  /* Brand fills (always have white text on top). */
+  --color-primary: #14532d;
+  --color-primary-2: #166534;
+
+  --font-sans: "Instrument Sans", system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque", Georgia, serif;
+
+  /* Dashboard hero banner. */
+  --background-image-hero:
+    radial-gradient(circle at 88% 12%, rgb(74 222 128 / 0.45), transparent 42%),
+    linear-gradient(135deg, #052e16, #14532d);
+
+  --animate-shimmer: shimmer 1.2s infinite;
+  @keyframes shimmer {
+    to {
+      background-position: -200% 0;
+    }
+  }
+}
+
+/* Theme-aware tokens -> bg-surface, text-mute, border-line, text-brand, ...
+   `inline` makes the utilities read the CSS variables below, so they switch with dark mode. */
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-soft: var(--soft);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-mute: var(--mute);
+  --color-brand: var(--brand);
+  --color-brand-soft: var(--brand-soft);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+}
+
+/* Breakpoints (desktop-first, matching the original layout). */
+@custom-variant tablet (@media (max-width: 1100px));
+@custom-variant phone (@media (max-width: 860px));
+
+@layer base {
+  :root {
+    color-scheme: light;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+
+    --canvas: #d9dcdf;
+    --surface: #fff;
+    --soft: #f5f5f5;
+    --line: #ececec;
+    --ink: #151515;
+    --mute: #7a7f84;
+    --brand: #166534;
+    --brand-soft: #dcfce7;
+    --ok: #1f7a5a;
+    --ok-soft: #dff2ea;
+    --warn: #7a4c06;
+    --warn-soft: #fbefd6;
+    --bad: #b3392f;
+    --bad-soft: #fbe1de;
+  }
+
+  /* Dark: follows the OS unless data-theme="light"; data-theme="dark" forces it. */
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --canvas: #0b0c0d;
+      --surface: #16181a;
+      --soft: #202327;
+      --line: #2c2f33;
+      --ink: #f1f1f1;
+      --mute: #9aa0a6;
+      --brand: #4ade80;
+      --brand-soft: #143d26;
+      --ok: #6fd3ac;
+      --ok-soft: #1b3b30;
+      --warn: #f6d9a8;
+      --warn-soft: #40331b;
+      --bad: #ff9a8f;
+      --bad-soft: #432522;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --canvas: #0b0c0d;
+    --surface: #16181a;
+    --soft: #202327;
+    --line: #2c2f33;
+    --ink: #f1f1f1;
+    --mute: #9aa0a6;
+    --brand: #4ade80;
+    --brand-soft: #143d26;
+    --ok: #6fd3ac;
+    --ok-soft: #1b3b30;
+    --warn: #f6d9a8;
+    --warn-soft: #40331b;
+    --bad: #ff9a8f;
+    --bad-soft: #432522;
+  }
+
+  html {
+    scroll-padding-top: env(safe-area-inset-top, 0px);
+  }
+  body {
+    background: var(--canvas);
+    color: var(--ink);
+    font-size: 15px;
+    line-height: 1.5;
+    padding: 20px;
+  }
+  @media (max-width: 860px) {
+    body {
+      padding: 8px;
+    }
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    font-weight: 500;
+    letter-spacing: -0.01em;
+  }
+
+  /* Tailwind v4 no longer gives buttons a pointer cursor. */
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      transition: none !important;
+      animation: none !important;
+    }
+  }
+}
