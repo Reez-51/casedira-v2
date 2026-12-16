@@ -1,245 +1,384 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { api, type Action, type Case, type DashboardData, type QueueOp } from '../api'
-import { uid } from '../utils'
-import { AppContext, type AppContextValue, type NewOp } from './AppContext'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 
-/* ===== OFFLINE QUEUE =====
-   Writes made offline (or failing on a weak connection) are stored on the device as ops:
-   {id (client UUID), type:'followup', caseId, payload, createdAt, attempts, state:'pending'|'failed'}.
-   On reconnect they are sent in order to POST /sync; failures stay visible as "Needs review". */
-const QKEY = 'nm_queue_v1'
-const CKEY = 'nm_cache_v1'
+import {
+  api,
+  type Action,
+  type Case,
+  type DashboardData,
+  type QueueOp,
+  type StaffUser,
+} from '../api'
+
+import {
+  AppContext,
+  type AppContextValue,
+  type NewOp,
+} from './AppContext'
 
 const NO_DATA: DashboardData = {
-  summary: 'No saved data yet. Connect once to load your cases.',
-}
-
-function loadQueue(): QueueOp[] {
-  try {
-    return JSON.parse(localStorage.getItem(QKEY) || '[]')
-  } catch {
-    return []
-  }
-}
-
-function saveQueue(queue: QueueOp[]) {
-  try {
-    localStorage.setItem(QKEY, JSON.stringify(queue))
-  } catch {
-    /* storage full or blocked: the queue just lives in memory */
-  }
+  summary: 'Your case dashboard will appear here.',
 }
 
 export function AppProvider({ children }: { children: ReactNode }) {
-  const [dash, setDash] = useState<DashboardData | null>(null)
+  /* ===== AUTHENTICATION ===== */
+
+  const [user, setUser] = useState<StaffUser | null>(null)
+  const [authLoading, setAuthLoading] = useState(true)
+
+  /* ===== APPLICATION DATA ===== */
+
+  const [dash, setDash] = useState<DashboardData>(NO_DATA)
   const [cases, setCases] = useState<Case[]>([])
-  const [actions, setActions] = useState<Action[]>([])
+  const [actions] = useState<Action[]>([])
   const [loading, setLoading] = useState(true)
+
+  /* ===== FILTERS ===== */
 
   const [cat, setCat] = useState('All')
   const [loc, setLoc] = useState('All areas')
   const [q, setQ] = useState('')
 
-  const [drafts, setDrafts] = useState<Record<string, string | undefined>>({})
+  /* ===== TEMPORARY DRAFT STORAGE ===== */
 
-  const [net, setNet] = useState(true) // the "simulate offline" switch
-  const [browserOnline, setBrowserOnline] = useState(() => navigator.onLine)
-  const [syncing, setSyncing] = useState(false)
-  const [queue, setQueue] = useState<QueueOp[]>(loadQueue)
+  const [drafts, setDrafts] = useState<
+    Record<string, string | undefined>
+  >({})
+
+  /* ===== CONNECTIVITY ===== */
+
+  const [browserOnline, setBrowserOnline] = useState(
+    () => navigator.onLine,
+  )
+
+  const [net, setNet] = useState(true)
   const online = net && browserOnline
 
-  const [toast, setToast] = useState({ message: '', on: false })
+  /* ===== TOAST ===== */
 
-  const lateActions = useMemo(() => actions.filter((a) => a.late), [actions])
+  const [toast, setToast] = useState({
+    message: '',
+    on: false,
+  })
 
-  // Timers started below; both are cancelled together when the provider unmounts.
   const toastTimer = useRef<number | undefined>(undefined)
-  const retryTimer = useRef<number | undefined>(undefined)
-  useEffect(
-    () => () => {
+
+  const showToast = useCallback((message: string) => {
+    window.clearTimeout(toastTimer.current)
+
+    setToast({
+      message,
+      on: true,
+    })
+
+    toastTimer.current = window.setTimeout(() => {
+      setToast((current) => ({
+        ...current,
+        on: false,
+      }))
+    }, 3000)
+  }, [])
+
+  useEffect(() => {
+    return () => {
       window.clearTimeout(toastTimer.current)
-      window.clearTimeout(retryTimer.current)
+    }
+  }, [])
+
+  /* ===== LOAD CASES ===== */
+
+  const fetchCases = useCallback(async () => {
+    setLoading(true)
+
+    try {
+      const result = await api.cases()
+
+      setCases(result)
+
+      setDash({
+        active: result.filter((item) => item.status === 'Open').length,
+        completed: result.filter((item) => item.status === 'Closed').length,
+        pending: result.filter((item) => item.status === 'On hold').length,
+        summary: 'Case information loaded from the CaseDira server.',
+      })
+    } catch (error) {
+      showToast(
+        error instanceof Error
+          ? error.message
+          : 'Unable to load cases.',
+      )
+
+      throw error
+    } finally {
+      setLoading(false)
+    }
+  }, [showToast])
+
+  const refreshCases = useCallback(async () => {
+    if (!user) return
+
+    await fetchCases()
+  }, [user, fetchCases])
+
+  /* ===== LOGIN ===== */
+
+  const login = useCallback(
+    async (email: string, password: string) => {
+      setAuthLoading(true)
+
+      try {
+        const session = await api.login(email, password)
+
+        setUser(session.user)
+
+        await fetchCases()
+
+        showToast(`Welcome, ${session.user.full_name}.`)
+      } catch (error) {
+        setUser(null)
+        setCases([])
+        setDash(NO_DATA)
+
+        showToast(
+          error instanceof Error
+            ? error.message
+            : 'Sign-in failed. Please try again.',
+        )
+
+        throw error
+      } finally {
+        setAuthLoading(false)
+      }
+    },
+    [fetchCases, showToast],
+  )
+
+  /* ===== LOGOUT ===== */
+
+  const logout = useCallback(async () => {
+    try {
+      await api.logout()
+    } finally {
+      setUser(null)
+      setCases([])
+      setDash(NO_DATA)
+      setDrafts({})
+      setCat('All')
+      setLoc('All areas')
+      setQ('')
+      setLoading(false)
+    }
+  }, [])
+
+  /* ===== RESTORE EXISTING SESSION ===== */
+
+  useEffect(() => {
+    let cancelled = false
+
+    async function restore() {
+      try {
+        const session = await api.restoreSession()
+
+        if (cancelled) return
+
+        if (!session) {
+          setUser(null)
+          setCases([])
+          setLoading(false)
+          return
+        }
+
+        setUser(session.user)
+
+        const result = await api.cases()
+
+        if (cancelled) return
+
+        setCases(result)
+
+        setDash({
+          active: result.filter((item) => item.status === 'Open').length,
+          completed: result.filter((item) => item.status === 'Closed').length,
+          pending: result.filter((item) => item.status === 'On hold').length,
+          summary: 'Case information loaded from the CaseDira server.',
+        })
+      } catch (error) {
+        if (!cancelled) {
+          setUser(null)
+          setCases([])
+          showToast(
+            error instanceof Error
+              ? error.message
+              : 'Could not restore your session.',
+          )
+        }
+      } finally {
+        if (!cancelled) {
+          setAuthLoading(false)
+          setLoading(false)
+        }
+      }
+    }
+
+    void restore()
+
+    return () => {
+      cancelled = true
+    }
+  }, [showToast])
+
+  /* ===== DRAFTS ===== */
+
+  const setDraft = useCallback(
+    (caseId: string, text: string) => {
+      setDrafts((current) => ({
+        ...current,
+        [caseId]: text,
+      }))
     },
     [],
   )
 
-  /* ----- toast ----- */
-  const showToast = useCallback((message: string) => {
-    window.clearTimeout(toastTimer.current)
-    setToast({ message, on: true })
-    toastTimer.current = window.setTimeout(() => setToast((t) => ({ ...t, on: false })), 2400)
+  const clearDraft = useCallback((caseId: string) => {
+    setDrafts((current) => {
+      const updated = { ...current }
+      delete updated[caseId]
+      return updated
+    })
   }, [])
 
-  /* ----- queue ----- */
-  // The ref always holds the newest queue so sync() can read it right after an update.
-  const queueRef = useRef(queue)
-  const updateQueue = useCallback((fn: (ops: QueueOp[]) => QueueOp[]) => {
-    const next = fn(queueRef.current)
-    queueRef.current = next
-    setQueue(next)
-    saveQueue(next)
-  }, [])
+  /* ===== CONNECTIVITY ===== */
 
-  const enqueue = useCallback(
-    (op: NewOp) => {
-      updateQueue((ops) => [
-        ...ops,
-        { id: uid(), createdAt: new Date().toISOString(), attempts: 0, state: 'pending', ...op },
-      ])
-    },
-    [updateQueue],
-  )
-
-  const removeOp = useCallback(
-    (id: string) => updateQueue((ops) => ops.filter((o) => o.id !== id)),
-    [updateQueue],
-  )
-
-  /* ----- sync ----- */
-  const syncingRef = useRef(false)
-  const syncRef = useRef<() => Promise<void>>(async () => {})
-
-  const sync = useCallback(async () => {
-    const pending = queueRef.current.filter((o) => o.state === 'pending')
-    if (syncingRef.current || !online || !pending.length) return
-    syncingRef.current = true
-    setSyncing(true)
-    let ok = true
-    try {
-      const { results } = await api.sync(pending)
-      const byId = new Map(results.map((r) => [r.id, r]))
-      updateQueue((ops) =>
-        ops.flatMap((o): QueueOp[] => {
-          const r = byId.get(o.id)
-          if (!r) return [o]
-          if (r.status === 'ok') return []
-          ok = false
-          return [{ ...o, state: 'failed', reason: r.reason || 'Rejected by the server' }]
-        }),
-      )
-      showToast(ok ? 'Synced. Everything is up to date.' : 'Synced. Some items need review.')
-    } catch {
-      updateQueue((ops) =>
-        ops.map((o) => (o.state === 'pending' ? { ...o, attempts: o.attempts + 1 } : o)),
-      )
-      // back off: 4s, 8s, 16s, 32s -> capped at 30s
-      const attempts = queueRef.current[0]?.attempts ?? 1
-      const delay = Math.min(30000, 2000 * 2 ** Math.min(attempts, 4))
-      window.clearTimeout(retryTimer.current)
-      retryTimer.current = window.setTimeout(() => void syncRef.current(), delay)
-    } finally {
-      syncingRef.current = false
-      setSyncing(false)
-    }
-  }, [online, updateQueue, showToast])
-
-  // `sync` changes identity whenever `online` flips, so this also fires when signal returns.
-  useEffect(() => {
-    syncRef.current = sync
-    const id = window.setTimeout(() => void sync(), 0)
-    return () => window.clearTimeout(id)
-  }, [sync])
-
-  const syncNow = useCallback(() => {
-    updateQueue((ops) => ops.map((o) => (o.state === 'failed' ? { ...o, state: 'pending' } : o)))
-    void sync()
-  }, [updateQueue, sync])
-
-  /* ----- connectivity ----- */
   useEffect(() => {
     const goOnline = () => setBrowserOnline(true)
     const goOffline = () => setBrowserOnline(false)
+
     window.addEventListener('online', goOnline)
     window.addEventListener('offline', goOffline)
+
     return () => {
       window.removeEventListener('online', goOnline)
       window.removeEventListener('offline', goOffline)
     }
   }, [])
 
-  const toggleNet = useCallback(() => setNet((n) => !n), [])
+  const toggleNet = useCallback(() => {
+    setNet((current) => !current)
+  }, [])
 
-  /* ----- initial load (falls back to the last cached copy) ----- */
-  useEffect(() => {
-    let cancelled = false
-    const apply = ([d, c, a]: [DashboardData, Case[], Action[]]) => {
-      setDash(d)
-      setCases(c)
-      setActions(a)
-    }
-    ;(async () => {
-      try {
-        const data = await Promise.all([api.dash(), api.cases(), api.actions()])
-        if (cancelled) return
-        apply(data)
-        try {
-          localStorage.setItem(CKEY, JSON.stringify(data))
-        } catch {
-          /* cache is best-effort */
-        }
-      } catch {
-        if (cancelled) return
-        try {
-          apply(JSON.parse(localStorage.getItem(CKEY) ?? 'null'))
-        } catch {
-          /* nothing cached yet */
-        }
-        showToast('Could not reach the server. Showing saved data.')
-      }
-      if (!cancelled) setLoading(false)
-    })()
-    return () => {
-      cancelled = true
-    }
+  /* ===== DISABLED LEGACY OFFLINE QUEUE ===== */
+
+  const queue: QueueOp[] = []
+
+  const enqueue = useCallback(
+    (_op: NewOp) => {
+      showToast(
+        'Offline follow-up saving is not connected to the backend yet.',
+      )
+    },
+    [showToast],
+  )
+
+  const removeOp = useCallback((_id: string) => {
+    // No server-backed offline queue is currently available.
+  }, [])
+
+  const syncNow = useCallback(() => {
+    showToast(
+      'Offline synchronisation is not yet supported by the backend.',
+    )
   }, [showToast])
 
-  /* ----- drafts ----- */
-  const setDraft = useCallback(
-    (caseId: string, text: string) => setDrafts((d) => ({ ...d, [caseId]: text })),
-    [],
+  /* ===== DERIVED DATA ===== */
+
+  const lateActions = useMemo(
+    () => actions.filter((action) => action.late),
+    [actions],
   )
-  const clearDraft = useCallback(
-    (caseId: string) =>
-      setDrafts((d) => {
-        const rest = { ...d }
-        delete rest[caseId]
-        return rest
-      }),
-    [],
-  )
+
+  /* ===== CONTEXT VALUE ===== */
 
   const value = useMemo<AppContextValue>(
     () => ({
-      dash: dash ?? NO_DATA,
+      /* authentication */
+      user,
+      authenticated: Boolean(user),
+      authLoading,
+      login,
+      logout,
+
+      /* data */
+      dash,
       cases,
       actions,
       lateActions,
       loading,
+      refreshCases,
+
+      /* filters */
       cat,
       setCat,
       loc,
       setLoc,
       q,
       setQ,
+
+      /* drafts */
+      drafts,
+      setDraft,
+      clearDraft,
+
+      /* connectivity */
+      online,
+      net,
+      toggleNet,
+      syncing: false,
+      queue,
+      enqueue,
+      removeOp,
+      syncNow,
+
+      /* notifications */
+      toast,
+      showToast,
+    }),
+    [
+      user,
+      authLoading,
+      login,
+      logout,
+      dash,
+      cases,
+      actions,
+      lateActions,
+      loading,
+      refreshCases,
+      cat,
+      loc,
+      q,
       drafts,
       setDraft,
       clearDraft,
       online,
       net,
       toggleNet,
-      syncing,
-      queue,
       enqueue,
       removeOp,
       syncNow,
       toast,
       showToast,
-    }),
-    [
-      dash, cases, actions, lateActions, loading, cat, loc, q, drafts, setDraft, clearDraft,
-      online, net, toggleNet, syncing, queue, enqueue, removeOp, syncNow, toast, showToast,
     ],
   )
 
-  return <AppContext.Provider value={value}>{children}</AppContext.Provider>
+  return (
+    <AppContext.Provider value={value}>
+      {children}
+    </AppContext.Provider>
+  )
 }

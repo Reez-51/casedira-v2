@@ -1,3 +1,4 @@
+
 import { useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useDocumentEvent } from '../hooks/useDocumentEvent'
@@ -5,31 +6,38 @@ import { CASE_LIST_PATHS, PATHS } from '../routes'
 import { useApp } from '../state/AppContext'
 import Avatar from './Avatar'
 
-const AREAS = ['All areas', 'Kilifi', 'Riverside', 'Kisumu', 'Nakuru']
-
 function greeting() {
   const h = new Date().getHours()
   return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'
 }
 
-function overdueMessage(n: number) {
-  if (n === 0) return 'No overdue follow-ups'
-  return n === 1 ? '1 follow-up is overdue' : `${n} follow-ups are overdue`
+function initials(name: string) {
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? '')
+    .join('')
 }
 
 export default function Topbar() {
-  const { q, setQ, loc, setLoc, online, net, syncing, toggleNet, showToast, lateActions } =
-    useApp()
+  const {
+    q,
+    setQ,
+    online,
+    user,
+    showToast,
+  } = useApp()
+
   const navigate = useNavigate()
   const { pathname } = useLocation()
 
   const [hello] = useState(greeting)
   const [popOpen, setPopOpen] = useState(false)
+
   const searchRef = useRef<HTMLInputElement>(null)
   const userRef = useRef<HTMLDivElement>(null)
-  const overdue = lateActions.length
 
-  // Ctrl/Cmd + K focuses the search box.
   useDocumentEvent('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault()
@@ -37,48 +45,46 @@ export default function Topbar() {
     }
   })
 
-  // Clicking anywhere outside the user chip closes its menu.
   useDocumentEvent(
     'click',
     (e) => {
-      if (!userRef.current?.contains(e.target as Node)) setPopOpen(false)
+      if (!userRef.current?.contains(e.target as Node)) {
+        setPopOpen(false)
+      }
     },
     popOpen,
   )
 
   const onSearch = (value: string) => {
     setQ(value)
-    if (!CASE_LIST_PATHS.includes(pathname)) navigate(PATHS.home)
+
+    if (!CASE_LIST_PATHS.includes(pathname)) {
+      navigate(PATHS.home)
+    }
   }
 
-  const flipNet = () => {
-    toggleNet()
-    setPopOpen(false)
-  }
+  const status = online ? 'Online' : 'Offline'
+  const dot = online ? 'bg-green-500' : 'bg-bad'
 
-  const status = !online ? 'Offline' : syncing ? 'Syncing…' : 'Online'
-  const dot = !online ? 'bg-bad' : syncing ? 'bg-amber-500' : 'bg-green-500'
+  const fullName = user?.full_name || 'Staff member'
+  const staffRole = user?.title || user?.role || 'CaseDira staff'
 
   return (
     <header className="flex flex-wrap items-center gap-3.5 rounded-[20px] border border-line bg-surface px-5 py-3 shadow-[0_4px_18px_rgba(0,0,0,0.05)]">
       <div>
         <div className="text-[19px] text-mute">
-          {hello}, <b className="font-semibold text-ink">Chibuike</b>
+          {hello},{' '}
+          <b className="font-semibold text-ink">{fullName}</b>
         </div>
-        <select
-          className="mt-0.5 block p-0 text-sm text-mute"
-          aria-label="Area"
-          value={loc}
-          onChange={(e) => setLoc(e.target.value)}
-        >
-          {AREAS.map((a) => (
-            <option key={a}>{a}</option>
-          ))}
-        </select>
+
+        <div className="mt-0.5 text-sm text-mute">
+          {staffRole}
+        </div>
       </div>
 
       <label className="ml-auto flex min-w-[200px] max-w-[460px] flex-1 items-center gap-2 rounded-full bg-soft px-4 focus-within:ring-2 focus-within:ring-brand/40 phone:order-5 phone:m-0 phone:max-w-none phone:basis-full">
         <span aria-hidden="true">⌕</span>
+
         <input
           ref={searchRef}
           className="min-w-0 flex-1 bg-transparent py-[11px] outline-hidden"
@@ -87,6 +93,7 @@ export default function Topbar() {
           value={q}
           onChange={(e) => onSearch(e.target.value)}
         />
+
         <kbd className="rounded-[5px] border border-line px-1.5 font-sans text-xs text-mute phone:hidden">
           Ctrl K
         </kbd>
@@ -96,14 +103,11 @@ export default function Topbar() {
         type="button"
         className="relative size-[46px] rounded-full bg-brand-soft text-lg text-brand"
         aria-label="Notifications"
-        onClick={() => showToast(overdueMessage(overdue))}
+        onClick={() =>
+          showToast('Follow-up notifications are not connected yet.')
+        }
       >
         ♪
-        {overdue > 0 && (
-          <b className="absolute top-1.5 right-1.5 rounded-full bg-bad px-[5px] text-[11px] text-white">
-            {overdue}
-          </b>
-        )}
       </button>
 
       <div ref={userRef} className="relative">
@@ -112,29 +116,43 @@ export default function Topbar() {
           className="flex items-center gap-2.5 text-left"
           aria-haspopup="true"
           aria-expanded={popOpen}
-          onClick={() => setPopOpen((o) => !o)}
+          onClick={() => setPopOpen((open) => !open)}
         >
-          <Avatar>FG</Avatar>
+          <Avatar>{initials(fullName) || 'ST'}</Avatar>
+
           <span>
-            <b>Forge Group</b>
+            <b>{fullName}</b>
+
             <small className="flex items-center gap-1.5 text-mute">
               <span className={`size-2 rounded-full ${dot}`} />
               {status}
             </small>
           </span>
         </button>
+
         {popOpen && (
           <div
             role="menu"
-            className="absolute top-14 right-0 z-10 min-w-[200px] rounded-[14px] border border-line bg-surface p-1.5 shadow-[0_10px_30px_rgba(0,0,0,0.18)]"
+            className="absolute top-14 right-0 z-10 min-w-[220px] rounded-[14px] border border-line bg-surface p-1.5 shadow-[0_10px_30px_rgba(0,0,0,0.18)]"
           >
+            <div className="border-b border-line px-3 py-2.5">
+              <p className="font-medium text-ink">{fullName}</p>
+              <p className="mt-0.5 break-all text-xs text-mute">
+                {user?.email}
+              </p>
+              <p className="mt-1 text-xs text-mute">{staffRole}</p>
+            </div>
+
             <button
               type="button"
               role="menuitem"
               className="block w-full rounded-lg px-3 py-2.5 text-left text-ink hover:bg-soft"
-              onClick={flipNet}
+              onClick={() => {
+                setPopOpen(false)
+                navigate(PATHS.logout)
+              }}
             >
-              {net ? 'Simulate offline' : 'Go back online'}
+              Sign out
             </button>
           </div>
         )}

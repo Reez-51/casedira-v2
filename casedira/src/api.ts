@@ -1,13 +1,12 @@
-/* ===== API LAYER =====
-   Set CONFIG.USE_MOCK=false and CONFIG.API_BASE to your backend. Expected JSON endpoints:
-   GET  /dashboard   -> {active,completed,pending,health,weekDelta,summary}
-   GET  /cases       -> [{id,client,community,cat,issue,stage,status,tone,date,progress,timeline:[{t,d}]}]
-   GET  /actions     -> [{id,label,caseId,progress,late}]
-   POST /cases/:id/followup-draft {lang} -> {text}
-   POST /cases/:id/followups {text}      -> {ok:true}
-   POST /assistant/ask {question}        -> {answer}
-   POST /sync {ops:[{id,type,caseId,payload,createdAt}]} -> {results:[{id,status:'ok'|'rejected'|'conflict',reason?}]}
-   Auth: set CONFIG.TOKEN. The server must ignore an op id it has already applied (idempotency). */
+
+/* =========================================================
+   CASEDIRA — RAILWAY API CLIENT
+   API base: /api/v1
+   Access tokens remain in memory only.
+   Refresh tokens are handled by HttpOnly cookies.
+   ========================================================= */
+
+/* ---------------- GENERAL TYPES ---------------- */
 
 export type Tone = '' | 'b' | 'w' | 'ok'
 
@@ -18,16 +17,24 @@ export interface TimelineEntry {
 
 export interface Case {
   id: string
+  reference?: string
   client: string
   community: string
   cat: string
   issue: string
-  stage: string
+  stage?: string
   status: string
   tone: Tone
-  progress: number
+  progress?: number
   date?: string
+  deadlineDate?: string | null
   timeline: TimelineEntry[]
+  urgent?: boolean
+  safetyConcern?: boolean
+  lead?: {
+    id: string
+    full_name: string | null
+  } | null
 }
 
 export interface DashboardData {
@@ -47,7 +54,6 @@ export interface Action {
   late?: boolean
 }
 
-/** A write made on the device that still has to reach the server. */
 export interface QueueOp {
   id: string
   type: 'followup'
@@ -65,170 +71,621 @@ export interface SyncResult {
   reason?: string
 }
 
-export const CONFIG: { API_BASE: string; USE_MOCK: boolean; TOKEN: string | null } = {
-  API_BASE: '/api/v1',
-  USE_MOCK: true,
-  TOKEN: null,
+/* ---------------- AUTHENTICATION TYPES ---------------- */
+
+export interface StaffUser {
+  id: string
+  email: string
+  full_name: string
+  role: string
+  title?: string | null
+  status: string
+  permissions: Record<string, boolean>
+}
+
+export interface AuthSession {
+  access_token: string
+  token_type: string
+  expires_in?: number
+  expires_at?: number
+  user: StaffUser
+}
+
+/* ---------------- SUBMISSION TYPES ---------------- */
+
+export interface Submission {
+  id: string
+  reference: string
+  status: string
+  submitter_type: string
+  submitter_name: string
+  organization_name: string | null
+  title: string
+  focus_area: {
+    id: string
+    name: string
+    active: boolean
+  } | null
+  is_urgent: boolean
+  safety_concern: boolean
+  deadline_date: string | null
+  conflict_check: string
+  created_at: string
+  updated_at: string
+  reviewed_at: string | null
+}
+
+export interface Pagination {
+  page: number
+  limit: number
+  total: number
+  total_pages: number
+}
+
+/* ---------------- CASE EVENT TYPES ---------------- */
+
+export interface CaseEvent {
+  id: number
+  created_at: string
+  event: string
+  from_value: string | null
+  to_value: string | null
+  reason: string | null
+  detail: string | null
+  actor: {
+    id: string
+    full_name: string | null
+  } | null
+  profile: {
+    id: string
+    full_name: string | null
+  } | null
+}
+
+/* ---------------- BACKEND CASE TYPES ---------------- */
+
+interface BackendCase {
+  id: string
+  reference: string
+  status: 'open' | 'on_hold' | 'closed'
+  outcome: string | null
+  title: string
+  client_name: string
+  organization_name: string | null
+  focus_area: {
+    id: string
+    name: string
+    active: boolean
+  } | null
+  is_urgent: boolean
+  safety_concern: boolean
+  deadline_date: string | null
+  lead: {
+    id: string
+    full_name: string | null
+  } | null
+  assignees: Array<{
+    id: string
+    full_name: string | null
+    role: string
+  }>
+  created_at: string
+  updated_at: string
+  closed_at: string | null
+}
+
+/* ---------------- DETAILED CASE TYPE ---------------- */
+
+export interface CaseDetail extends BackendCase {
+  closing_notes: string | null
+  closed_by: {
+    id: string
+    full_name: string | null
+  } | null
+
+  description: string | null
+
+  client_type: string
+  client_email: string | null
+  client_phone: string | null
+  preferred_contact_method: string | null
+  preferred_language: string | null
+  safe_to_leave_message: boolean | null
+
+  client_country: string | null
+  client_state: string | null
+  client_city: string | null
+
+  incident_date: string | null
+  incident_ongoing: boolean | null
+  incident_country: string | null
+  incident_state: string | null
+  incident_city: string | null
+
+  other_parties: string | null
+  urgency_reason: string | null
+  safety_details: string | null
+  already_in_court: boolean | null
+  prior_actions: string | null
+  people_affected: number | null
+  desired_outcome: string | null
+
+  source_submission: {
+    id: string
+    reference: string
+  } | null
+
+  created_by: {
+    id: string
+    full_name: string | null
+  } | null
+
+  parties: unknown[]
+  events: CaseEvent[]
+}
+
+/* ---------------- CONFIGURATION ---------------- */
+
+export const TURNSTILE_SITE_KEY =
+  import.meta.env.VITE_TURNSTILE_SITE_KEY ||
+  '0x4AAAAAAGvNo7It_iHzOJq7'
+
+export const CONFIG = {
+  API_BASE:
+    import.meta.env.VITE_API_BASE_URL ||
+    'https://csd-server-production.up.railway.app/api/v1',
+
+  USE_MOCK: import.meta.env.VITE_USE_MOCK === 'true',
+
+  TOKEN: null as string | null,
+
+  TURNSTILE_SITE_KEY,
+}
+
+export function setAuthToken(token: string | null): void {
+  CONFIG.TOKEN = token
+}
+
+/* ---------------- API ERROR HANDLING ---------------- */
+
+export class ApiError extends Error {
+  code: string
+  status: number
+  details?: unknown
+
+  constructor(
+    message: string,
+    code: string,
+    status: number,
+    details?: unknown,
+  ) {
+    super(message)
+    this.name = 'ApiError'
+    this.code = code
+    this.status = status
+    this.details = details
+  }
+}
+
+interface ApiEnvelope<T> {
+  success: boolean
+  data: T
+}
+
+interface ApiFailure {
+  success: false
+  error?: {
+    code?: string
+    message?: string
+    details?: unknown
+  }
+}
+
+/* ---------------- RESPONSE HANDLING ---------------- */
+
+async function readResponse<T>(
+  response: Response,
+): Promise<T> {
+  const text = await response.text()
+
+  let json: unknown
+
+  try {
+    json = text ? JSON.parse(text) : null
+  } catch {
+    throw new ApiError(
+      'The server returned an invalid response.',
+      'INVALID_RESPONSE',
+      response.status,
+    )
+  }
+
+  if (!response.ok) {
+    const failure = json as ApiFailure | null
+
+    throw new ApiError(
+      failure?.error?.message ||
+        `Request failed (${response.status})`,
+      failure?.error?.code || 'REQUEST_FAILED',
+      response.status,
+      failure?.error?.details,
+    )
+  }
+
+  if (
+    json &&
+    typeof json === 'object' &&
+    'success' in json
+  ) {
+    const envelope = json as ApiEnvelope<T>
+
+    if (!envelope.success) {
+      throw new ApiError(
+        'The server rejected the request.',
+        'REQUEST_REJECTED',
+        response.status,
+      )
+    }
+
+    return envelope.data
+  }
+
+  return json as T
+}
+
+/* ---------------- TOKEN REFRESH ---------------- */
+
+let refreshPromise: Promise<string | null> | null = null
+
+async function refreshAccessToken(): Promise<string | null> {
+  if (refreshPromise) return refreshPromise
+
+  refreshPromise = (async () => {
+    const base = CONFIG.API_BASE.replace(/\/+$/, '')
+
+    const response = await fetch(`${base}/auth/refresh`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({}),
+    })
+
+    const data = await readResponse<{
+      access_token: string
+      token_type: string
+    }>(response)
+
+    if (!data.access_token) {
+      throw new ApiError(
+        'The server did not return an access token.',
+        'INVALID_REFRESH_RESPONSE',
+        response.status,
+      )
+    }
+
+    setAuthToken(data.access_token)
+
+    return data.access_token
+  })()
+
+  try {
+    return await refreshPromise
+  } finally {
+    refreshPromise = null
+  }
+}
+
+/* ---------------- REQUEST CLIENT ---------------- */
+
+interface RequestOptions {
+  method?: string
+  body?: unknown
+  retryAuth?: boolean
+  idempotencyKey?: string
 }
 
 async function request<T>(
   path: string,
-  options: { method?: string; body?: unknown } = {},
+  options: RequestOptions = {},
 ): Promise<T> {
-  const res = await fetch(CONFIG.API_BASE + path, {
+  const base = CONFIG.API_BASE.replace(/\/+$/, '')
+  const cleanPath = path.startsWith('/') ? path : `/${path}`
+
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+  }
+
+  if (CONFIG.TOKEN) {
+    headers.Authorization = `Bearer ${CONFIG.TOKEN}`
+  }
+
+  if (options.idempotencyKey) {
+    headers['Idempotency-Key'] = options.idempotencyKey
+  }
+
+  const response = await fetch(`${base}${cleanPath}`, {
     method: options.method ?? 'GET',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(CONFIG.TOKEN ? { Authorization: 'Bearer ' + CONFIG.TOKEN } : {}),
-    },
-    body: options.body ? JSON.stringify(options.body) : undefined,
+    credentials: 'include',
+    headers,
+    body:
+      options.body !== undefined
+        ? JSON.stringify(options.body)
+        : undefined,
   })
-  if (!res.ok) throw new Error('Request failed (' + res.status + ')')
-  return res.json() as Promise<T>
+
+  try {
+    return await readResponse<T>(response)
+  } catch (error) {
+    if (
+      error instanceof ApiError &&
+      error.status === 401 &&
+      error.code === 'TOKEN_EXPIRED' &&
+      options.retryAuth !== false
+    ) {
+      const newToken = await refreshAccessToken()
+
+      if (newToken) {
+        return request<T>(path, {
+          ...options,
+          retryAuth: false,
+        })
+      }
+    }
+
+    throw error
+  }
 }
 
-const post = <T>(path: string, body: unknown) => request<T>(path, { method: 'POST', body })
+/* ---------------- HTTP HELPERS ---------------- */
 
-const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
+const get = <T>(path: string) =>
+  request<T>(path)
 
-/** The real request, or (while CONFIG.USE_MOCK) the mock value after an optional fake delay. */
-function respond<T>(live: () => Promise<T>, mock: () => T, delay = 0): Promise<T> {
-  if (!CONFIG.USE_MOCK) return live()
-  return delay ? wait(delay).then(mock) : Promise.resolve(mock())
+const post = <T>(path: string, body: unknown) =>
+  request<T>(path, {
+    method: 'POST',
+    body,
+  })
+
+const patch = <T>(path: string, body: unknown) =>
+  request<T>(path, {
+    method: 'PATCH',
+    body,
+  })
+
+/* ---------------- BACKEND CASE MAPPING ---------------- */
+
+function mapCase(record: BackendCase): Case {
+  const tone: Tone = record.safety_concern
+    ? 'b'
+    : record.is_urgent
+      ? 'w'
+      : ''
+
+  const status =
+    record.status === 'open'
+      ? 'Open'
+      : record.status === 'on_hold'
+        ? 'On hold'
+        : 'Closed'
+
+  return {
+    id: record.id,
+    reference: record.reference,
+    client:
+      record.client_name ||
+      record.organization_name ||
+      'Unnamed client',
+    community: '—',
+    cat: record.focus_area?.name || 'Unassigned',
+    issue: record.title,
+    status,
+    tone,
+    date: record.created_at,
+    deadlineDate: record.deadline_date,
+    timeline: [],
+    urgent: record.is_urgent,
+    safetyConcern: record.safety_concern,
+    lead: record.lead,
+  }
 }
 
-const MOCK: {
-  dash: DashboardData
+/* ---------------- AUTHENTICATION API ---------------- */
+
+async function login(
+  email: string,
+  password: string,
+): Promise<AuthSession> {
+  const data = await post<AuthSession>('/auth/login', {
+    email,
+    password,
+  })
+
+  setAuthToken(data.access_token)
+
+  return data
+}
+
+async function restoreSession(): Promise<AuthSession | null> {
+  try {
+    const token = await refreshAccessToken()
+
+    if (!token) return null
+
+    const data = await get<{ user: StaffUser }>('/auth/me')
+
+    return {
+      access_token: token,
+      token_type: 'Bearer',
+      user: data.user,
+    }
+  } catch (error) {
+    if (
+      error instanceof ApiError &&
+      error.status === 401
+    ) {
+      setAuthToken(null)
+      return null
+    }
+
+    throw error
+  }
+}
+
+async function me(): Promise<StaffUser> {
+  const data = await get<{ user: StaffUser }>('/auth/me')
+  return data.user
+}
+
+async function logout(): Promise<void> {
+  try {
+    await post('/auth/logout', {})
+  } finally {
+    setAuthToken(null)
+  }
+}
+
+/* ---------------- CASES API ---------------- */
+
+export interface CaseFilters {
+  status?: string
+  focus_area_id?: string
+  urgent?: boolean
+  safety?: boolean
+  assigned_to?: string
+  no_lead?: boolean
+  q?: string
+  sort?: 'newest' | 'oldest' | 'priority' | 'deadline'
+  page?: number
+  limit?: number
+}
+
+function buildQuery(
+  filters: Record<string, string | boolean | number | undefined>,
+): string {
+  const params = new URLSearchParams()
+
+  for (const [key, value] of Object.entries(filters)) {
+    if (value !== undefined && value !== '') {
+      params.set(key, String(value))
+    }
+  }
+
+  return params.toString()
+}
+
+async function getCases(
+  filters: CaseFilters = {},
+): Promise<{
   cases: Case[]
-  actions: Action[]
-  draft: string
-  answer: string
-} = {
-  dash: {
-    active: 7,
-    completed: 2,
-    pending: 6,
-    health: 54,
-    weekDelta: '+1 this week',
-    summary:
-      'CaseDira has identified urgent deadlines,missing documents and stalled follow-ups across your active cases.',
-  },
-  cases: [
-    {
-      id: 'NM-101',
-      client: 'Mwangi family',
-      community: 'Kilifi',
-      cat: 'Land',
-      issue: 'Land title dispute',
-      stage: 'Survey map requested',
-      status: 'Needs action',
-      tone: 'b',
-      progress: 75,
-      timeline: [
-        { t: 'Registrar asked for certified survey map', d: '2 hours ago' },
-        { t: 'Objection filed with land office', d: '28 Nov' },
-        { t: 'Case opened at community meeting', d: '12 Oct' },
-      ],
-    },
-    {
-      id: 'NM-102',
-      client: 'Hawa Said',
-      community: 'Riverside',
-      cat: 'Water',
-      issue: 'Water access rights',
-      stage: 'Evidence gathering',
-      status: 'In progress',
-      tone: '',
-      progress: 50,
-      timeline: [
-        { t: 'Asked about court fee waiver', d: 'Mon' },
-        { t: 'Water committee statement recorded', d: '30 Nov' },
-      ],
-    },
-    {
-      id: 'NM-103',
-      client: 'Peter Odhiambo',
-      community: 'Kisumu',
-      cat: 'Birth registration',
-      issue: 'Birth registration',
-      stage: 'Documents submitted',
-      status: 'Submitted',
-      tone: '',
-      progress: 90,
-      timeline: [{ t: 'Application lodged at civil registry', d: '3 Dec' }],
-    },
-    {
-      id: 'NM-104',
-      client: 'Grace Wanjiru',
-      community: 'Nakuru',
-      cat: 'Inheritance',
-      issue: 'Inheritance claim',
-      stage: 'Awaiting client reply',
-      status: 'Needs action',
-      tone: 'w',
-      progress: 30,
-      timeline: [
-        { t: 'No contact for 30 days', d: 'Today' },
-        { t: 'Hearing notice received', d: 'Tue' },
-      ],
-    },
-    {
-      id: 'NM-105',
-      client: 'Riverside Co-op',
-      community: 'Riverside',
-      cat: 'Land',
-      issue: 'Community land rights',
-      stage: 'Hearing scheduled',
-      status: 'Ready to file',
-      tone: 'ok',
-      progress: 100,
-      timeline: [{ t: 'All forms complete', d: '1 Dec' }],
-    },
-  ],
-  actions: [
-    { id: 'a1', label: 'Send survey map request', caseId: 'NM-101', progress: 75, late: true },
-    { id: 'a3', label: 'Call Grace Wanjiru', caseId: 'NM-104', progress: 30, late: true },
-    { id: 'a2', label: 'Reply on court fees', caseId: 'NM-102', progress: 70 },
-    { id: 'a4', label: 'Confirm hearing notice', caseId: 'NM-105', progress: 50 },
-  ],
-  draft:
-    'Dear client,\n\nThank you for your patience. We have asked the land office for the next steps and will update you by Friday. Please bring any old survey papers to our next meeting.\n\nKind regards,\nAmina Okafor, Community Paralegal',
-  answer:
-    'Based on your open cases, Mwangi family is the most urgent: the registrar needs a certified survey map by Friday. The family keeps an older map at the chief’s office, so a visit there would resolve it.',
+  pagination: Pagination
+}> {
+  const query = buildQuery(filters)
+
+  const data = await get<{
+    cases: BackendCase[]
+    pagination: Pagination
+  }>(`/cases${query ? `?${query}` : ''}`)
+
+  return {
+    cases: data.cases.map(mapCase),
+    pagination: data.pagination,
+  }
 }
+
+async function getCase(id: string): Promise<CaseDetail> {
+  const data = await get<{ case: CaseDetail }>(
+    `/cases/${encodeURIComponent(id)}`,
+  )
+
+  return data.case
+}
+
+/* ---------------- SUBMISSIONS API ---------------- */
+
+async function getSubmissions(
+  filters: Record<string, string | boolean | number | undefined> = {},
+): Promise<{
+  submissions: Submission[]
+  pagination: Pagination
+}> {
+  const query = buildQuery(filters)
+
+  return get(
+    `/submissions${query ? `?${query}` : ''}`,
+  )
+}
+
+/* ---------------- FOCUS AREAS API ---------------- */
+
+async function getFocusAreas() {
+  return get('/focus-areas')
+}
+
+/* ---------------- API EXPORT ---------------- */
 
 export const api = {
-  sync: (ops: QueueOp[]) =>
-    respond(
-      () => post<{ results: SyncResult[] }>('/sync', { ops }),
-      () => ({ results: ops.map((o) => ({ id: o.id, status: 'ok' as const })) }),
-      1000,
-    ),
+  /* Authentication */
+  login,
+  logout,
+  restoreSession,
+  me,
 
-  dash: () => respond(() => request<DashboardData>('/dashboard'), () => MOCK.dash, 500),
+  /* Cases */
+  cases: async (filters?: CaseFilters) =>
+    (await getCases(filters)).cases,
 
-  cases: () => respond(() => request<Case[]>('/cases'), () => MOCK.cases),
+  casesPage: getCases,
+  caseDetails: getCase,
 
-  actions: () => respond(() => request<Action[]>('/actions'), () => MOCK.actions),
+  /* Submissions */
+  submissions: getSubmissions,
 
-  draft: (id: string, lang: string) =>
-    respond(
-      () => post<{ text: string }>(`/cases/${id}/followup-draft`, { lang }),
-      () => ({ text: MOCK.draft }),
-      900,
-    ),
+  /* Focus areas */
+  focusAreas: getFocusAreas,
 
-  saveFollowup: (id: string, text: string) =>
-    respond(
-      () => post<{ ok: boolean }>(`/cases/${id}/followups`, { text }),
-      () => ({ ok: true }),
-      300,
-    ),
+  /* Unsupported legacy operations.
+     These deliberately do not call undocumented endpoints. */
 
-  ask: (question: string) =>
-    respond(
-      () => post<{ answer: string }>('/assistant/ask', { question }),
-      () => ({ answer: MOCK.answer }),
-      900,
-    ),
+  dash: async (): Promise<DashboardData> => ({
+    summary: 'Dashboard statistics are not yet connected.',
+  }),
+
+  actions: async (): Promise<Action[]> => [],
+
+  sync: async (
+    _ops: QueueOp[],
+  ): Promise<{ results: SyncResult[] }> => {
+    throw new Error(
+      'Offline synchronisation is not yet supported by the backend.',
+    )
+  },
+
+  draft: async (
+    _id: string,
+    _lang: string,
+  ): Promise<{ text: string }> => {
+    throw new Error(
+      'AI follow-up drafting is not yet supported by the backend.',
+    )
+  },
+
+  saveFollowup: async (
+    _id: string,
+    _text: string,
+  ): Promise<{ ok: boolean }> => {
+    throw new Error(
+      'Follow-up submission is not yet connected to the backend.',
+    )
+  },
+
+  ask: async (
+    _question: string,
+  ): Promise<{ answer: string }> => {
+    throw new Error(
+      'The AI assistant endpoint is not yet available.',
+    )
+  },
 }

@@ -1,156 +1,372 @@
-import { useState } from 'react'
-import { api, type Case } from '../api'
+
+import { useEffect, useState, type ReactNode } from 'react'
+import { api, type CaseDetail } from '../api'
 import { useDocumentEvent } from '../hooks/useDocumentEvent'
 import { useApp } from '../state/AppContext'
 import { useCaseDrawer } from '../state/useCaseDrawer'
 import Button from './Button'
 import Pill from './Pill'
-import ProgressBar from './ProgressBar'
 
-const BUTTON_ROW = 'my-3 flex flex-wrap gap-2'
+function formatDate(value?: string | null) {
+  if (!value) return 'Not available'
+
+  const parts = value.split('-')
+
+  if (parts.length === 3) {
+    const date = new Date(
+      Number(parts[0]),
+      Number(parts[1]) - 1,
+      Number(parts[2]),
+    )
+    return date.toLocaleDateString()
+  }
+
+  const date = new Date(value)
+  return Number.isNaN(date.getTime())
+    ? 'Not available'
+    : date.toLocaleDateString()
+}
+
+function formatDateTime(value: string) {
+  const date = new Date(value)
+  return Number.isNaN(date.getTime())
+    ? value
+    : date.toLocaleString()
+}
+
+function Detail({
+  label,
+  children,
+}: {
+  label: string
+  children: ReactNode
+}) {
+  return (
+    <div className="border-b border-line py-3">
+      <p className="text-xs font-medium uppercase tracking-wide text-mute">
+        {label}
+      </p>
+      <div className="mt-1 break-words text-sm">
+        {children ?? 'Not available'}
+      </div>
+    </div>
+  )
+}
+
+function personName(
+  person: { id: string; full_name: string | null } | null,
+) {
+  if (!person) return 'Not assigned'
+  return person.full_name || person.id || 'A colleague'
+}
 
 export default function CaseDrawer() {
   const { caseId, close } = useCaseDrawer()
-  const { cases, queue, drafts, setDraft, clearDraft, online, enqueue, removeOp, showToast } =
-    useApp()
+  const { cases } = useApp()
 
   const selected = cases.find((c) => c.id === caseId) ?? null
 
-  // Keep showing the last case while the drawer slides shut, instead of going blank.
-  const [last, setLast] = useState<Case | null>(null)
-  if (selected && selected !== last) setLast(selected)
-  const c = selected ?? last
+  const [detail, setDetail] = useState<CaseDetail | null>(null)
+  const [loadingDetail, setLoadingDetail] = useState(false)
+  const [error, setError] = useState('')
 
-  const [drafting, setDrafting] = useState(false)
-
-  // Esc closes the drawer.
   useDocumentEvent('keydown', (e) => {
     if (e.key === 'Escape') close()
   })
 
-  const draft = c ? drafts[c.id] : undefined
-  const ops = c ? queue.filter((o) => o.caseId === c.id) : []
-
-  async function onDraft() {
-    if (!c) return
-    if (!online) {
-      setDraft(c.id, draft ?? '')
-      showToast('AI drafting needs signal. Write it yourself and it will be queued.')
+  useEffect(() => {
+    if (!caseId) {
+      setDetail(null)
+      setError('')
       return
     }
-    setDrafting(true)
-    try {
-      setDraft(c.id, (await api.draft(c.id, 'en')).text)
-    } catch (err) {
-      showToast('Could not complete that. ' + (err as Error).message)
-    } finally {
-      setDrafting(false)
-    }
-  }
 
-  async function onSave() {
-    if (!c) return
-    const id = c.id
-    const text = draft ?? ''
-    const saveForLater = (message: string) => {
-      enqueue({ type: 'followup', caseId: id, payload: { text } })
-      showToast(message)
+    let cancelled = false
+
+    async function loadDetails() {
+      setLoadingDetail(true)
+      setDetail(null)
+      setError('')
+
+      try {
+        const result = await api.caseDetails(caseId!)
+
+        if (!cancelled) {
+          setDetail(result)
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : 'Unable to load case details.',
+          )
+        }
+      } finally {
+        if (!cancelled) {
+          setLoadingDetail(false)
+        }
+      }
     }
 
-    clearDraft(id)
-    if (!online) return saveForLater('Offline. Saved to send when signal returns.')
-    try {
-      await api.saveFollowup(id, text)
-      showToast('Follow-up sent')
-    } catch {
-      saveForLater('No signal. Saved to send later.')
+    void loadDetails()
+
+    return () => {
+      cancelled = true
     }
-  }
+  }, [caseId])
+
+  const c = detail
 
   return (
     <aside
       className={`fixed inset-y-0 right-0 z-20 w-[min(480px,100%)] overflow-auto border-l border-line bg-surface p-[22px] pt-[calc(22px+env(safe-area-inset-top,0px))] transition-transform duration-[220ms] ${
-        selected ? 'translate-x-0 shadow-[-12px_0_32px_rgba(0,0,0,0.25)]' : 'translate-x-full'
+        selected
+          ? 'translate-x-0 shadow-[-12px_0_32px_rgba(0,0,0,0.25)]'
+          : 'translate-x-full'
       }`}
       aria-label="Case details"
       aria-hidden={!selected}
       inert={!selected}
     >
-      {c && (
+      <div className="flex items-center justify-between">
+        <h2 className="text-xl font-semibold">Case details</h2>
+        <Button onClick={close}>Close</Button>
+      </div>
+
+      {loadingDetail && (
+        <div className="mt-8 rounded-xl border border-line bg-soft p-5">
+          <p className="text-sm text-mute">
+            Loading complete case record…
+          </p>
+        </div>
+      )}
+
+      {!loadingDetail && error && (
+        <div className="mt-5 rounded-xl border border-red-300 bg-red-50 p-4 text-sm text-red-800">
+          <p className="font-semibold">Unable to load case details</p>
+          <p className="mt-2">{error}</p>
+          <button
+            type="button"
+            className="mt-3 font-semibold underline"
+            onClick={() => {
+              if (caseId) {
+                setError('')
+                setLoadingDetail(true)
+                void api.caseDetails(caseId)
+                  .then(setDetail)
+                  .catch((err) =>
+                    setError(
+                      err instanceof Error
+                        ? err.message
+                        : 'Unable to load case details.',
+                    ),
+                  )
+                  .finally(() => setLoadingDetail(false))
+              }
+            }}
+          >
+            Try again
+          </button>
+        </div>
+      )}
+
+      {!loadingDetail && !error && c && (
         <>
-          <Button onClick={close}>Close</Button>
-          <h2 className="my-2 text-2xl">{c.client}</h2>
-          <div>
-            <Pill tone={c.tone} className="border border-line">
-              {c.status}
-            </Pill>{' '}
-            <span className="text-mute">
-              {c.id} · {c.issue} · {c.community}
-            </span>
-          </div>
-          <ProgressBar value={c.progress} className="mt-3.5" />
-          <small className="block text-mute">
-            {c.progress}% complete. Stage: {c.stage}
-          </small>
+          <div className="my-5">
+            <p className="text-xs font-medium uppercase tracking-wide text-mute">
+              {c.reference}
+            </p>
 
-          <h3 className="mt-[18px] text-[17px]">History</h3>
-          <ul className="my-3.5 border-l-2 border-line">
-            {c.timeline.map((t, i) => (
-              <li
-                key={i}
-                className="relative pb-3.5 pl-4 before:absolute before:top-1.5 before:-left-1.5 before:size-2.5 before:rounded-full before:bg-brand"
+            <h3 className="mt-2 text-2xl font-semibold">
+              {c.client_name}
+            </h3>
+
+            <p className="mt-2 text-sm text-mute">{c.title}</p>
+
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Pill
+                tone={
+                  c.safety_concern ? 'b' : c.is_urgent ? 'w' : ''
+                }
               >
-                {t.t}
-                <small className="block text-mute">{t.d}</small>
-              </li>
-            ))}
-          </ul>
+                {c.status.replace('_', ' ')}
+              </Pill>
 
-          {ops.length > 0 && (
-            <>
-              <h3 className="text-[17px]">Waiting to sync</h3>
-              {ops.map((o) => (
-                <div className="flex items-center gap-2 border-b border-line py-2 text-sm" key={o.id}>
-                  <Pill tone={o.state === 'failed' ? 'b' : 'q'}>
-                    {o.state === 'failed' ? 'Needs review' : 'Queued'}
-                  </Pill>
-                  <span>
-                    {o.payload.text.slice(0, 44)}…{o.reason ? ` (${o.reason})` : ''}
-                  </span>
-                  <Button size="sm" className="ml-auto" onClick={() => removeOp(o.id)}>
-                    Remove
-                  </Button>
-                </div>
-              ))}
-            </>
-          )}
+              {c.is_urgent && <Pill tone="w">Urgent</Pill>}
 
-          <div className={BUTTON_ROW}>
-            <Button variant="primary" disabled={drafting} onClick={onDraft}>
-              {drafting
-                ? 'Drafting…'
-                : draft !== undefined
-                  ? 'Redraft follow-up'
-                  : 'Draft follow-up with AI'}
-            </Button>
+              {c.safety_concern && (
+                <Pill tone="b">Safety concern</Pill>
+              )}
+            </div>
           </div>
 
-          {draft !== undefined && (
-            <>
-              <textarea
-                className="min-h-[140px] w-full rounded-[10px] border border-line bg-soft p-2.5"
-                aria-label="Follow-up text"
-                value={draft}
-                onChange={(e) => setDraft(c.id, e.target.value)}
-              />
-              <div className={BUTTON_ROW}>
-                <Button variant="accent" onClick={onSave}>
-                  Save and send
-                </Button>
-                <Button onClick={() => clearDraft(c.id)}>Discard</Button>
-              </div>
-            </>
+          <h3 className="mt-5 text-[17px] font-semibold">
+            Case information
+          </h3>
+
+          <Detail label="Description">{c.description}</Detail>
+          <Detail label="Focus area">{c.focus_area?.name}</Detail>
+          <Detail label="Lead staff">{personName(c.lead)}</Detail>
+          <Detail label="Deadline">{formatDate(c.deadline_date)}</Detail>
+          <Detail label="Created">{formatDateTime(c.created_at)}</Detail>
+          <Detail label="Last updated">{formatDateTime(c.updated_at)}</Detail>
+          <Detail label="Outcome">{c.outcome}</Detail>
+
+          <h3 className="mt-6 text-[17px] font-semibold">
+            Client information
+          </h3>
+
+          <Detail label="Client type">{c.client_type}</Detail>
+          <Detail label="Email">{c.client_email}</Detail>
+          <Detail label="Phone">{c.client_phone}</Detail>
+          <Detail label="Preferred contact">
+            {c.preferred_contact_method}
+          </Detail>
+          <Detail label="Preferred language">{c.preferred_language}</Detail>
+          <Detail label="Safe to leave a message">
+            {c.safe_to_leave_message === null
+              ? 'Not specified'
+              : c.safe_to_leave_message
+                ? 'Yes'
+                : 'No'}
+          </Detail>
+          <Detail label="Client location">
+            {[c.client_city, c.client_state, c.client_country]
+              .filter(Boolean)
+              .join(', ')}
+          </Detail>
+
+          <h3 className="mt-6 text-[17px] font-semibold">
+            Incident information
+          </h3>
+
+          <Detail label="Incident date">
+            {formatDate(c.incident_date)}
+          </Detail>
+          <Detail label="Incident ongoing">
+            {c.incident_ongoing === null
+              ? 'Not specified'
+              : c.incident_ongoing
+                ? 'Yes'
+                : 'No'}
+          </Detail>
+          <Detail label="Incident location">
+            {[c.incident_city, c.incident_state, c.incident_country]
+              .filter(Boolean)
+              .join(', ')}
+          </Detail>
+          <Detail label="Other parties">{c.other_parties}</Detail>
+          <Detail label="Urgency reason">{c.urgency_reason}</Detail>
+          <Detail label="Already in court">
+            {c.already_in_court === null
+              ? 'Not specified'
+              : c.already_in_court
+                ? 'Yes'
+                : 'No'}
+          </Detail>
+          <Detail label="People affected">{c.people_affected}</Detail>
+          <Detail label="Desired outcome">{c.desired_outcome}</Detail>
+
+          <h3 className="mt-6 text-[17px] font-semibold">
+            Assigned staff
+          </h3>
+
+          <Detail label="Case lead">{personName(c.lead)}</Detail>
+
+          {c.assignees.length > 0 ? (
+            c.assignees.map((person) => (
+              <Detail
+                key={person.id}
+                label={`Assignment · ${person.role}`}
+              >
+                {person.full_name || person.id || 'A colleague'}
+              </Detail>
+            ))
+          ) : (
+            <p className="py-3 text-sm text-mute">
+              No staff assignments returned.
+            </p>
           )}
+
+          <h3 className="mt-6 text-[17px] font-semibold">
+            Case history
+          </h3>
+
+          {c.events.length > 0 ? (
+            <ul className="my-4 border-l-2 border-line">
+              {c.events.map((event) => (
+                <li
+                  key={event.id}
+                  className="relative pb-5 pl-4 before:absolute before:top-1.5 before:-left-1.5 before:size-2.5 before:rounded-full before:bg-brand"
+                >
+                  <p className="font-medium">
+                    {event.event.replaceAll('_', ' ')}
+                  </p>
+
+                  <p className="mt-1 text-xs text-mute">
+                    {formatDateTime(event.created_at)}
+                  </p>
+
+                  <p className="mt-1 text-sm text-mute">
+                    Actor: {personName(event.actor)}
+                  </p>
+
+                  {event.profile && (
+                    <p className="mt-1 text-sm text-mute">
+                      Staff member: {personName(event.profile)}
+                    </p>
+                  )}
+
+                  {event.from_value && (
+                    <p className="mt-1 text-xs text-mute">
+                      From: {event.from_value}
+                    </p>
+                  )}
+
+                  {event.to_value && (
+                    <p className="mt-1 text-xs text-mute">
+                      To: {event.to_value}
+                    </p>
+                  )}
+
+                  {event.reason && (
+                    <p className="mt-1 text-sm">
+                      Reason: {event.reason}
+                    </p>
+                  )}
+
+                  {event.detail && (
+                    <p className="mt-1 text-sm">{event.detail}</p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="py-3 text-sm text-mute">
+              No history events returned.
+            </p>
+          )}
+
+          <h3 className="mt-6 text-[17px] font-semibold">
+            Case closure
+          </h3>
+
+          <Detail label="Closed date">
+            {formatDate(c.closed_at)}
+          </Detail>
+          <Detail label="Closing notes">{c.closing_notes}</Detail>
+          <Detail label="Closed by">{personName(c.closed_by)}</Detail>
+
+          <div className="mt-6 rounded-xl border border-line bg-soft p-4">
+            <p className="text-sm font-semibold">
+              Privacy notice
+            </p>
+            <p className="mt-1 text-xs text-mute">
+              Sensitive safety details and prior actions are not displayed
+              in this view until their access permissions are confirmed.
+            </p>
+          </div>
         </>
       )}
     </aside>

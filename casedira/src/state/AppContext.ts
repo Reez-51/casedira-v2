@@ -1,18 +1,32 @@
 import { createContext, useContext } from 'react'
-import type { Action, Case, DashboardData, QueueOp } from '../api'
+import type {
+  Action,
+  AuthSession,
+  Case,
+  DashboardData,
+  QueueOp,
+  StaffUser,
+} from '../api'
 
 export type NewOp = Pick<QueueOp, 'type' | 'caseId' | 'payload'>
 
 export interface AppContextValue {
+  /* authentication */
+  user: StaffUser | null
+  authenticated: boolean
+  authLoading: boolean
+  login: (email: string, password: string) => Promise<void>
+  logout: () => Promise<void>
+
   /* data */
   dash: DashboardData
   cases: Case[]
   actions: Action[]
-  /** `actions` that are overdue. The one source for every "overdue" badge and message. */
   lateActions: Action[]
   loading: boolean
+  refreshCases: () => Promise<void>
 
-  /* filters shared by the top bar and the dashboard */
+  /* filters */
   cat: string
   setCat: (cat: string) => void
   loc: string
@@ -20,12 +34,12 @@ export interface AppContextValue {
   q: string
   setQ: (q: string) => void
 
-  /* follow-up drafts, keyed by case id. `undefined` = no draft open */
+  /* temporary compatibility for existing components */
   drafts: Record<string, string | undefined>
   setDraft: (caseId: string, text: string) => void
   clearDraft: (caseId: string) => void
 
-  /* connectivity + offline queue */
+  /* connectivity */
   online: boolean
   net: boolean
   toggleNet: () => void
@@ -35,7 +49,7 @@ export interface AppContextValue {
   removeOp: (id: string) => void
   syncNow: () => void
 
-  /* toast */
+  /* notifications */
   toast: { message: string; on: boolean }
   showToast: (message: string) => void
 }
@@ -44,6 +58,10 @@ export const AppContext = createContext<AppContextValue | null>(null)
 
 export function useApp(): AppContextValue {
   const ctx = useContext(AppContext)
-  if (!ctx) throw new Error('useApp must be used inside <AppProvider>')
+
+  if (!ctx) {
+    throw new Error('useApp must be used inside <AppProvider>')
+  }
+
   return ctx
 }
