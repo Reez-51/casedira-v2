@@ -1,0 +1,154 @@
+# CaseDira implementation plan
+
+Ten sessions, in order. Backend: `https://csd-server-production.up.railway.app` (OpenAPI: `/openapi.json`, UI at `/docs/`; route-by-route reference: [routes.md](routes.md)). History and test results: [progress-log.md](progress-log.md).
+
+## Rules for every session
+
+**At the beginning**
+
+1. Read this file.
+2. Read `progress-log.md`.
+3. Inspect the relevant existing code.
+4. Confirm what is already implemented.
+5. Identify dependencies and missing requirements.
+
+**At the end**
+
+1. Update this file.
+2. Update `progress-log.md`.
+3. List the files created or modified.
+4. List the API endpoints integrated.
+5. List the tests performed and their results.
+6. List the outstanding issues.
+7. Confirm whether the session is actually complete.
+
+Never silently skip a requirement. Never mark an untested feature as complete. A feature is "done" here only if it was run, not only type-checked.
+
+## Standing constraints (from the project owner and CLAUDE.md)
+
+- React + Vite + React Router + Tailwind, functional components and hooks. No Next.js or other framework. Inspect the existing dependencies before installing anything.
+- The OpenAPI document is the source of truth. Do not invent routes, permission keys, or token-storage strategies.
+- Permissions come from the `permissions` object of `GET /auth/me`, never from a role or title. The server enforces; the client only decides what to show.
+- No `localStorage` / `sessionStorage` (ESLint enforces it). The one legacy exception is the offline queue in `AppProvider`.
+- Preserve the existing login page and its working behaviour. Compatible with Vite and Vercel.
+- Verify with `npm run lint && npm run build && npm test`, and by running the app.
+
+## Status at a glance
+
+| # | Session | Status |
+|---|---|---|
+| 0 | Earlier work: brand colour, server-driven pagination, tsc/lint fixes, frontend routing, route reference doc | Done and verified (see the log) |
+| 1 | API foundation | **Done in code and unit-tested; live checks partial; two items need the project owner** (see below) |
+| 2 | Authentication | Not started |
+| 3 | Public portal | Not started |
+| 4 | Staff dashboard | Not started |
+| 5 | Submission management | Not started |
+| 6 | Case management | Not started |
+| 7 | Case work | Not started |
+| 8 | Staff management | Not started |
+| 9 | Focus areas | Not started |
+| 10 | Final integration and testing | Not started |
+
+## Architecture proposal (awaiting the project owner's approval)
+
+Written in response to the architecture brief. Zero new dependencies. The existing project is adapted, not rebuilt. See the section "Proposed structure" below once approved; until then Sessions 2 to 10 do not start.
+
+Principles the brief sets: keep API logic out of UI components; reusable API service modules; centralized authentication and session management in React Context (or the existing state solution); protected and permission-based routes; public layouts separate from staff layouts; reusable components and form validation; loading, empty, success and error states; preserve the login page; stay compatible with Vite and Vercel.
+
+### Proposed structure
+
+```
+src/
+  main.tsx  App.tsx  routes.ts  permissions.ts  fragmentToken.ts   (as today)
+  http/                  transport: ONE client, errors, idempotency, files        (Session 1, done)
+  services/              NEW  one module per backend resource; no React; the only importers of http/
+    auth.ts  cases.ts  submissions.ts  tasks.ts  staff.ts  applications.ts
+    focusAreas.ts  publicPortal.ts  documents.ts   (each owns its types + backend-to-screen mapping)
+  auth/                  NEW  the session
+    AuthProvider.tsx  useAuth.ts  session.ts (pure state machine)  returnTo.ts
+  state/                 AppProvider keeps the case list, filters, drafts, offline queue, toast
+  forms/                 NEW  validators.ts (pure), useForm.ts, server-error mapping, key keeper wiring
+  hooks/                 useDocumentEvent + NEW useResource.ts (load / reload / stale-reply safe), useAction.ts (mutations)
+  component/             layouts, guards, shared bits (as today)
+    form/                NEW  Field, TextInput, TextArea, Select, FileInput, SubmitButton, FormError
+    feedback/            NEW  LoadingState, ErrorState (with retry), SuccessNotice, AsyncBoundary
+  pages/
+    public/              /submit, /submit/status, /apply, /apply/status, landing
+    auth/                forgot / reset / accept-invite
+    staff/<feature>/     submissions/, cases/, tasks/, staff/, focus-areas/ (page + its own components)
+  url/  store/  pagination.ts  utils.ts   (as today; store/ stays dormant, see decision 2)
+```
+
+How the parts work together (one direction only): component or page -> `useResource` / `useAction` / `useForm` -> `services/*` -> `http/` -> network. `auth/` owns who is signed in and tells `http/` the token; `routes.ts` + `permissions.ts` + `RouteGuards` decide who may open what.
+
+Decisions needed from the project owner:
+
+1. Extract authentication out of `AppProvider` into `auth/AuthProvider` (recommended, Session 2), keeping `useApp()` fields working until every consumer is moved.
+2. The Redux/RTK Query store has no endpoints and nothing uses it. Recommendation: do not adopt it (two data layers holding legal cases is a liability); keep it dormant and decide in Session 10 whether to delete it.
+3. Move existing pages into `pages/public|auth|staff/...` as each is touched, or all at once in a mechanical first step of Session 2 (recommended: all at once, verified by `tsc` and the tests).
+
+## Session 1: API foundation
+
+Requirements and where each stands:
+
+| # | Requirement | Status |
+|---|---|---|
+| 1 | Centralized API configuration | Done: `src/http/resolveConfig.ts`, `config.ts`, `.env.example` |
+| 2 | Configure the Railway API base URL | Done (default `…/api/v1`, overridable by `VITE_API_BASE_URL`) |
+| 3 | Reusable API service | Done: `src/http/client.ts` (typed calls per resource come in the sessions that need them) |
+| 4 | Reusable GET, POST, PATCH, PUT, DELETE | Done, unit-tested with a fake server; **not exercised against the live server** (writes need an account) |
+| 5 | JSON requests and responses | Done, unit-tested; live GET/POST error shapes checked |
+| 6 | Centralized error handling | Done: `ApiError`, `kind`, `describeFailure`, `fieldErrors` |
+| 7 | 401, 403, 404, 422, 429 | Done, unit-tested. Live: 401, 403 (CORS), 404, 400 only. **422 is `IDEMPOTENCY_KEY_REUSED` here, not validation.** 422 and 429 not provoked live |
+| 8 | File uploads and downloads | Done: `files.ts`, `download.ts`; unit-tested; **not run against the real storage** (needs an account / CAPTCHA token) |
+| 9 | Idempotency-Key | Done for all 16 documented POSTs; unit-tested; replay not provoked live |
+| 10 | no-store | Done on the client side (every call). Server-side headers on authenticated answers **not checked live** (needs `check:api --auth` with an account) |
+| 11 | CORS and production environment | Checked: **the API refuses every browser origin I tried, including `localhost:5173`.** Needs the project owner (allow-list on Railway) |
+| 12 | The Vercel build failure | Cause reproduced (old commits fail `tsc -b`); the latest commit builds clean. The Vercel log itself was not visible: **needs the owner's log if it still fails** |
+
+Open items carried forward: see the progress log, "Session 1 outstanding issues".
+
+## Session 2: Authentication
+
+Endpoints: `POST /auth/login`, `/auth/logout`, `/auth/refresh`, `GET /auth/me`, `POST /auth/forgot-password`, `/auth/reset-password`, `/auth/accept-invite`.
+
+- Follow the backend's exact authentication contract. Do not invent a different token-storage strategy.
+- Access token in memory; the documented HttpOnly refresh cookie; restore the session on load.
+- On an expired access token: refresh and retry once (done in the client; wire it to the session).
+- Logout; forgot-password, reset-password and accept-invite flows (the emailed links carry `#token=`).
+- Protected routes; handle invalid credentials and expired sessions; redirects.
+- Preserve the existing login design. Test every flow.
+- Known: `src/store/baseQuery.ts` re-auth sends the refresh token in the body, which is wrong for this backend (unused today).
+- Needs a real account for live testing (the owner provides one, via environment variables, never in chat or files).
+
+## Session 3: Public portal
+
+Landing page; case submission form with files and CAPTCHA (Cloudflare Turnstile); confirmation; status check; public focus areas; paralegal application form; idempotency so a double click cannot create duplicates; test the full flow.
+
+## Session 4: Staff dashboard
+
+Use `GET /auth/me`, `/cases`, `/tasks`, `/submissions`, `/staff`, each only where permissions allow. No invented dashboard endpoint. Supervisor vs paralegal views; the permissions object, not titles; the Director is protected. Test with different accounts.
+
+## Session 5: Submission management
+
+Inbox, details, stage/triage, conflict check, notes, message to the submitter, file viewing and downloading, convert to a case. Test every action.
+
+## Session 6: Case management
+
+List, search and filters, details, create, edit, stage, assignment (`PUT /cases/{id}/assignments`), permissions respected.
+
+## Session 7: Case work
+
+Notes, timeline, parties, documents (declare, upload, register), tasks (create, edit, complete, cancel, reopen), deadlines.
+
+## Session 8: Staff management
+
+List, details, invite paralegal or supervisor, resend invite, edit, suspend and reactivate, permissions, promote and demote, history. The Director is protected.
+
+## Session 9: Focus areas
+
+List, details, create and edit only if documented, assign to paralegals if supported, show on the public form.
+
+## Session 10: Final integration and testing
+
+A 20-item audit, fix bugs, console errors, production environment variables, Vercel configuration (`vercel.json`: SPA fallback and, if chosen, the `/api/v1` rewrite; `engines`; Root Directory `casedira`), production build, verify the deployment. Do not claim a feature is complete unless it has been tested.

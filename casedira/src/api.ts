@@ -1,10 +1,14 @@
-
 /* =========================================================
-   CASEDIRA — RAILWAY API CLIENT
-   API base: /api/v1
-   Access tokens remain in memory only.
-   Refresh tokens are handled by HttpOnly cookies.
+   CASEDIRA: API DATA LAYER
+   The HTTP client, its configuration and its error type live in
+   src/http (see CLAUDE.md, "API layer"). This file holds the
+   typed calls and the mapping of the backend's records to the
+   shapes the screens use.
+   Access tokens stay in memory only; the refresh token is the
+   backend's httpOnly cookie.
    ========================================================= */
+
+import { API_BASE_URL, ApiError, TURNSTILE_SITE_KEY, http, type RequestOptions } from './http'
 
 /* ---------------- GENERAL TYPES ---------------- */
 
@@ -224,230 +228,20 @@ export interface CaseDetail extends BackendCase {
   events: CaseEvent[]
 }
 
-/* ---------------- CONFIGURATION ---------------- */
+/* ---------------- CONFIGURATION AND HTTP ---------------- */
 
-export const TURNSTILE_SITE_KEY =
-  import.meta.env.VITE_TURNSTILE_SITE_KEY ||
-  '0x4AAAAAAGvNo7It_iHzOJq7'
+// Re-exported so the rest of the app has one place to import them from.
+export { API_BASE_URL, ApiError, TURNSTILE_SITE_KEY }
 
-export const CONFIG = {
-  API_BASE:
-    import.meta.env.VITE_API_BASE_URL ||
-    'https://csd-server-production.up.railway.app/api/v1',
-
-  USE_MOCK: import.meta.env.VITE_USE_MOCK === 'true',
-
-  TOKEN: null as string | null,
-
-  TURNSTILE_SITE_KEY,
-}
-
+/** Hold (or drop, with `null`) the access token. It lives in memory only. */
 export function setAuthToken(token: string | null): void {
-  CONFIG.TOKEN = token
+  http.setToken(token)
 }
 
-/* ---------------- API ERROR HANDLING ---------------- */
+const get = <T>(path: string, options?: RequestOptions) => http.get<T>(path, options)
 
-export class ApiError extends Error {
-  code: string
-  status: number
-  details?: unknown
-
-  constructor(
-    message: string,
-    code: string,
-    status: number,
-    details?: unknown,
-  ) {
-    super(message)
-    this.name = 'ApiError'
-    this.code = code
-    this.status = status
-    this.details = details
-  }
-}
-
-interface ApiEnvelope<T> {
-  success: boolean
-  data: T
-}
-
-interface ApiFailure {
-  success: false
-  error?: {
-    code?: string
-    message?: string
-    details?: unknown
-  }
-}
-
-/* ---------------- RESPONSE HANDLING ---------------- */
-
-async function readResponse<T>(
-  response: Response,
-): Promise<T> {
-  const text = await response.text()
-
-  let json: unknown
-
-  try {
-    json = text ? JSON.parse(text) : null
-  } catch {
-    throw new ApiError(
-      'The server returned an invalid response.',
-      'INVALID_RESPONSE',
-      response.status,
-    )
-  }
-
-  if (!response.ok) {
-    const failure = json as ApiFailure | null
-
-    throw new ApiError(
-      failure?.error?.message ||
-        `Request failed (${response.status})`,
-      failure?.error?.code || 'REQUEST_FAILED',
-      response.status,
-      failure?.error?.details,
-    )
-  }
-
-  if (
-    json &&
-    typeof json === 'object' &&
-    'success' in json
-  ) {
-    const envelope = json as ApiEnvelope<T>
-
-    if (!envelope.success) {
-      throw new ApiError(
-        'The server rejected the request.',
-        'REQUEST_REJECTED',
-        response.status,
-      )
-    }
-
-    return envelope.data
-  }
-
-  return json as T
-}
-
-/* ---------------- TOKEN REFRESH ---------------- */
-
-let refreshPromise: Promise<string | null> | null = null
-
-async function refreshAccessToken(): Promise<string | null> {
-  if (refreshPromise) return refreshPromise
-
-  refreshPromise = (async () => {
-    const base = CONFIG.API_BASE.replace(/\/+$/, '')
-
-    const response = await fetch(`${base}/auth/refresh`, {
-      method: 'POST',
-      credentials: 'include',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({}),
-    })
-
-    const data = await readResponse<{
-      access_token: string
-      token_type: string
-    }>(response)
-
-    if (!data.access_token) {
-      throw new ApiError(
-        'The server did not return an access token.',
-        'INVALID_REFRESH_RESPONSE',
-        response.status,
-      )
-    }
-
-    setAuthToken(data.access_token)
-
-    return data.access_token
-  })()
-
-  try {
-    return await refreshPromise
-  } finally {
-    refreshPromise = null
-  }
-}
-
-/* ---------------- REQUEST CLIENT ---------------- */
-
-interface RequestOptions {
-  method?: string
-  body?: unknown
-  retryAuth?: boolean
-  idempotencyKey?: string
-}
-
-async function request<T>(
-  path: string,
-  options: RequestOptions = {},
-): Promise<T> {
-  const base = CONFIG.API_BASE.replace(/\/+$/, '')
-  const cleanPath = path.startsWith('/') ? path : `/${path}`
-
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-  }
-
-  if (CONFIG.TOKEN) {
-    headers.Authorization = `Bearer ${CONFIG.TOKEN}`
-  }
-
-  if (options.idempotencyKey) {
-    headers['Idempotency-Key'] = options.idempotencyKey
-  }
-
-  const response = await fetch(`${base}${cleanPath}`, {
-    method: options.method ?? 'GET',
-    credentials: 'include',
-    headers,
-    body:
-      options.body !== undefined
-        ? JSON.stringify(options.body)
-        : undefined,
-  })
-
-  try {
-    return await readResponse<T>(response)
-  } catch (error) {
-    if (
-      error instanceof ApiError &&
-      error.status === 401 &&
-      error.code === 'TOKEN_EXPIRED' &&
-      options.retryAuth !== false
-    ) {
-      const newToken = await refreshAccessToken()
-
-      if (newToken) {
-        return request<T>(path, {
-          ...options,
-          retryAuth: false,
-        })
-      }
-    }
-
-    throw error
-  }
-}
-
-/* ---------------- HTTP HELPERS ---------------- */
-
-const get = <T>(path: string) =>
-  request<T>(path)
-
-const post = <T>(path: string, body: unknown) =>
-  request<T>(path, {
-    method: 'POST',
-    body,
-  })
+const post = <T>(path: string, body: unknown, options?: RequestOptions) =>
+  http.post<T>(path, body, options)
 
 /* ---------------- BACKEND CASE MAPPING ---------------- */
 
@@ -504,9 +298,8 @@ async function login(
 
 async function restoreSession(): Promise<AuthSession | null> {
   try {
-    const token = await refreshAccessToken()
-
-    if (!token) return null
+    // POST /auth/refresh with the httpOnly cookie; throws if there is no session.
+    const token = await http.refresh()
 
     const data = await get<{ user: StaffUser }>('/auth/me')
 
@@ -556,30 +349,16 @@ export interface CaseFilters {
   limit?: number
 }
 
-function buildQuery(filters: object): string {
-  const params = new URLSearchParams()
-
-  for (const [key, value] of Object.entries(filters)) {
-    if (value !== undefined && value !== '') {
-      params.set(key, String(value))
-    }
-  }
-
-  return params.toString()
-}
-
 async function getCases(
   filters: CaseFilters = {},
 ): Promise<{
   cases: Case[]
   pagination: Pagination
 }> {
-  const query = buildQuery(filters)
-
   const data = await get<{
     cases: BackendCase[]
     pagination: Pagination
-  }>(`/cases${query ? `?${query}` : ''}`)
+  }>('/cases', { query: filters })
 
   return {
     cases: data.cases.map(mapCase),
@@ -603,11 +382,7 @@ async function getSubmissions(
   submissions: Submission[]
   pagination: Pagination
 }> {
-  const query = buildQuery(filters)
-
-  return get(
-    `/submissions${query ? `?${query}` : ''}`,
-  )
+  return get('/submissions', { query: filters })
 }
 
 /* ---------------- CASE OVERVIEW ---------------- */
@@ -656,7 +431,7 @@ export interface FocusArea {
  * the response is data from outside.
  */
 async function getFocusAreas(): Promise<FocusArea[]> {
-  const data = await get<{ focus_areas?: unknown }>('/focus-areas?active=true')
+  const data = await get<{ focus_areas?: unknown }>('/focus-areas', { query: { active: true } })
   const list = Array.isArray(data?.focus_areas) ? data.focus_areas : []
 
   return list.flatMap((item: unknown) => {

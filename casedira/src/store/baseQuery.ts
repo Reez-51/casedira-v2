@@ -14,9 +14,10 @@ import {
   type Tokens,
 } from './authSlice'
 import type { RootState } from './store'
+import { API_BASE_URL } from '../http/config'
 
-/** Override with VITE_API_BASE in .env (e.g. https://api.example.org/v1). */
-export const API_BASE: string = import.meta.env.VITE_API_BASE ?? '/api/v1'
+/** The one API address (src/http/config.ts; override with VITE_API_BASE_URL). */
+export const API_BASE: string = API_BASE_URL
 
 /** TODO(routes): confirm the refresh endpoint, its request body and its response shape. */
 const REFRESH_PATH = '/auth/refresh'
@@ -28,6 +29,8 @@ const refreshTokenOf = ({ getState }: HasState) => selectRefreshToken(getState()
 
 const rawBaseQuery = fetchBaseQuery({
   baseUrl: API_BASE,
+  // The refresh token is the backend's httpOnly cookie: the browser only sends it with this.
+  credentials: 'include',
   prepareHeaders: (headers, api) => {
     const token = accessTokenOf(api)
     if (token) headers.set('Authorization', 'Bearer ' + token)
