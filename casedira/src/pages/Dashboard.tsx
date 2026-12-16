@@ -1,8 +1,10 @@
 
-import { type ReactNode } from 'react'
+import { useRef, type ReactNode } from 'react'
 import Avatar from '../component/Avatar'
 import EmptyState from '../component/EmptyState'
+import Pagination from '../component/Pagination'
 import Pill from '../component/Pill'
+import { shownRange } from '../pagination'
 import { useApp } from '../state/AppContext'
 import { useCaseDrawer } from '../state/useCaseDrawer'
 import { initials } from '../utils'
@@ -36,7 +38,12 @@ function formatDate(value?: string | null) {
 export default function Dashboard() {
   const {
     cases,
+    pagination,
+    overview,
+    focusAreas,
     loading,
+    fetching,
+    setPage,
     cat,
     setCat,
     q,
@@ -44,46 +51,29 @@ export default function Dashboard() {
   } = useApp()
 
   const { open } = useCaseDrawer()
+  const caseloadRef = useRef<HTMLElement>(null)
 
-  const categories = [
-    'All',
-    ...Array.from(new Set(cases.map((c) => c.cat).filter(Boolean))).sort(),
-  ]
-
-  const needle = q.trim().toLowerCase()
-
+  // `cases` is ONE page, already searched, filtered and sorted (safety, then urgent first) by
+  // the server. Nothing here re-filters or re-sorts it, or the pages and totals would be wrong.
   const rows = cases
-    .filter((c) => {
-      const matchesCategory = cat === 'All' || c.cat === cat
+  const filtering = q.trim() !== '' || cat !== 'All'
 
-      const searchable = [
-        c.id,
-        c.reference,
-        c.client,
-        c.issue,
-        c.cat,
-        c.status,
-        c.lead?.full_name,
-      ]
-        .filter(Boolean)
-        .join(' ')
-        .toLowerCase()
+  const categories = [{ id: 'All', name: 'All' }, ...focusAreas]
 
-      return matchesCategory && searchable.includes(needle)
-    })
-    .sort((a, b) => {
-      // Safety concerns first, then urgent cases.
-      const priority = (c: typeof a) =>
-        c.safetyConcern ? 0 : c.urgent ? 1 : 2
+  // Totals for the whole caseload, not just the page on screen.
+  const urgentCases = overview?.urgent ?? 0
+  const safetyCases = overview?.safety ?? 0
+  const hasCases = (overview?.total ?? pagination?.total ?? 0) > 0
 
-      return priority(a) - priority(b)
-    })
+  const { from, to } = pagination
+    ? shownRange(pagination, rows.length)
+    : { from: 0, to: 0 }
 
-  const openCases = cases.filter((c) => c.status === 'Open').length
-  const onHoldCases = cases.filter((c) => c.status === 'On hold').length
-  const closedCases = cases.filter((c) => c.status === 'Closed').length
-  const urgentCases = cases.filter((c) => c.urgent).length
-  const safetyCases = cases.filter((c) => c.safetyConcern).length
+  const goToPage = (page: number) => {
+    setPage(page)
+    // The new page is long; start at its top rather than leaving the reader at the bottom.
+    caseloadRef.current?.scrollIntoView({ block: 'start' })
+  }
 
   if (loading) {
     const shimmer =
@@ -109,7 +99,7 @@ export default function Dashboard() {
 
         <button
           type="button"
-          className="ml-auto rounded-[14px] border border-line bg-surface px-5 py-3 font-semibold hover:border-brand"
+          className="ml-auto rounded-[14px] border border-primary bg-primary px-5 py-3 font-semibold text-white hover:bg-primary-2"
           onClick={() => showToast('Case creation is not connected yet.')}
         >
           New case
@@ -118,11 +108,11 @@ export default function Dashboard() {
 
       <section className="grid grid-cols-2 gap-3 md:grid-cols-5">
         {[
-          { label: 'Loaded cases', value: cases.length },
-          { label: 'Open', value: openCases },
-          { label: 'On hold', value: onHoldCases },
-          { label: 'Closed', value: closedCases },
-          { label: 'Urgent', value: urgentCases },
+          { label: 'All cases', value: overview?.total },
+          { label: 'Open', value: overview?.open },
+          { label: 'On hold', value: overview?.onHold },
+          { label: 'Closed', value: overview?.closed },
+          { label: 'Urgent', value: overview?.urgent },
         ].map((item) => (
           <div
             key={item.label}
@@ -130,7 +120,7 @@ export default function Dashboard() {
           >
             <p className="text-sm text-mute">{item.label}</p>
             <p className="mt-2 text-[30px] font-semibold tabular-nums">
-              {item.value}
+              {item.value ?? '—'}
             </p>
           </div>
         ))}
@@ -151,102 +141,124 @@ export default function Dashboard() {
             : 'Your case overview'}
         </h2>
         <p className="mt-2 max-w-[650px] text-sm text-white/85">
-          {cases.length > 0
+          {hasCases
             ? 'Review your assigned and otherwise accessible cases below. Urgent and safety-related cases appear first.'
             : 'No cases are currently available to your account. This may reflect your staff permissions or current case assignments.'}
         </p>
       </section>
 
-      <SectionHeading>
-        Case categories
-      </SectionHeading>
+      {focusAreas.length > 0 && (
+        <>
+          <SectionHeading>
+            Case categories
+          </SectionHeading>
 
-      <div className="flex flex-wrap gap-3">
-        {categories.map((name) => (
-          <button
-            type="button"
-            key={name}
-            aria-pressed={cat === name}
-            className="rounded-full border border-mute/50 bg-surface px-[22px] py-2.5 hover:border-brand aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:font-semibold aria-pressed:text-white"
-            onClick={() => setCat(name)}
-          >
-            {name}
-          </button>
-        ))}
-      </div>
-
-      <SectionHeading>
-        Your caseload
-        <span className="ml-auto text-sm font-normal text-mute">
-          {rows.length} shown
-        </span>
-      </SectionHeading>
-
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(230px,1fr))] gap-4">
-        {rows.length > 0 ? (
-          rows.map((c) => (
-            <article
-              key={c.id}
-              className="rounded-[18px] border border-line bg-surface p-3 shadow-[0_4px_16px_rgba(0,0,0,0.05)]"
-            >
-              <div className="flex items-center gap-3">
-                <Avatar size="md">{initials(c.client)}</Avatar>
-                <div className="min-w-0">
-                  <h3 className="truncate font-semibold">{c.client}</h3>
-                  <p className="text-xs text-mute">
-                    {c.reference || 'Case reference unavailable'}
-                  </p>
-                </div>
-              </div>
-
-              <div className="mt-4">
-                <Pill tone={c.tone}>{c.status}</Pill>
-
-                <h4 className="mt-3 font-semibold">{c.issue}</h4>
-
-                <p className="mt-1 text-sm text-mute">
-                  Focus area: {c.cat || 'Unassigned'}
-                </p>
-
-                {c.urgent && (
-                  <p className="mt-2 text-sm font-medium text-red-700">
-                    Urgent
-                  </p>
-                )}
-
-                {c.safetyConcern && (
-                  <p className="mt-1 text-sm font-medium text-red-700">
-                    Safety concern flagged
-                  </p>
-                )}
-
-                <div className="mt-3 space-y-1 border-t border-line pt-3 text-xs text-mute">
-                  <p>Deadline: {formatDate(c.deadlineDate)}</p>
-                  {c.lead?.full_name && (
-                    <p>Lead: {c.lead.full_name}</p>
-                  )}
-                </div>
-
-                <button
-                  type="button"
-                  className="mt-3 w-full rounded-lg bg-soft p-[10px] font-medium hover:bg-primary hover:text-white"
-                  onClick={() => open(c.id)}
-                >
-                  View case
-                </button>
-              </div>
-            </article>
-          ))
-        ) : (
-          <div className="col-span-full">
-            <EmptyState>
-              {cases.length === 0
-                ? 'No cases are currently available.'
-                : 'No cases match your search or selected category.'}
-            </EmptyState>
+          <div className="flex flex-wrap gap-3">
+            {categories.map((c) => (
+              <button
+                type="button"
+                key={c.id}
+                aria-pressed={cat === c.id}
+                className="rounded-full border border-mute/50 bg-surface px-[22px] py-2.5 hover:border-brand aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:font-semibold aria-pressed:text-white"
+                onClick={() => setCat(c.id)}
+              >
+                {c.name}
+              </button>
+            ))}
           </div>
+        </>
+      )}
+
+      <section ref={caseloadRef} className="scroll-mt-4">
+        <SectionHeading>
+          Your caseload
+          <span className="ml-auto text-sm font-normal text-mute">
+            {pagination && pagination.total > 0
+              ? `Showing ${from}–${to} of ${pagination.total}`
+              : '0 cases'}
+          </span>
+        </SectionHeading>
+
+        <div
+          aria-busy={fetching}
+          className={`grid grid-cols-[repeat(auto-fill,minmax(230px,1fr))] gap-4 transition-opacity ${
+            fetching ? 'opacity-60' : ''
+          }`}
+        >
+          {rows.length > 0 ? (
+            rows.map((c) => (
+              <article
+                key={c.id}
+                className="rounded-[18px] border border-line bg-surface p-3 shadow-[0_4px_16px_rgba(0,0,0,0.05)]"
+              >
+                <div className="flex items-center gap-3">
+                  <Avatar size="md">{initials(c.client)}</Avatar>
+                  <div className="min-w-0">
+                    <h3 className="truncate font-semibold">{c.client}</h3>
+                    <p className="text-xs text-mute">
+                      {c.reference || 'Case reference unavailable'}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="mt-4">
+                  <Pill tone={c.tone}>{c.status}</Pill>
+
+                  <h4 className="mt-3 font-semibold">{c.issue}</h4>
+
+                  <p className="mt-1 text-sm text-mute">
+                    Focus area: {c.cat || 'Unassigned'}
+                  </p>
+
+                  {c.urgent && (
+                    <p className="mt-2 text-sm font-medium text-red-700">
+                      Urgent
+                    </p>
+                  )}
+
+                  {c.safetyConcern && (
+                    <p className="mt-1 text-sm font-medium text-red-700">
+                      Safety concern flagged
+                    </p>
+                  )}
+
+                  <div className="mt-3 space-y-1 border-t border-line pt-3 text-xs text-mute">
+                    <p>Deadline: {formatDate(c.deadlineDate)}</p>
+                    {c.lead?.full_name && (
+                      <p>Lead: {c.lead.full_name}</p>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    className="mt-3 w-full rounded-lg bg-soft p-[10px] font-medium hover:bg-primary hover:text-white"
+                    onClick={() => open(c.id)}
+                  >
+                    View case
+                  </button>
+                </div>
+              </article>
+            ))
+          ) : (
+            <div className="col-span-full">
+              <EmptyState>
+                {filtering
+                  ? 'No cases match your search or selected category.'
+                  : 'No cases are currently available.'}
+              </EmptyState>
+            </div>
+          )}
+        </div>
+
+        {pagination && (
+          <Pagination
+            label="Case pages"
+            page={pagination.page}
+            totalPages={pagination.total_pages}
+            onChange={goToPage}
+          />
         )}
-      </div>
+      </section>
     </>
   )
 }

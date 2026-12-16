@@ -1,9 +1,11 @@
 import { createContext, useContext } from 'react'
 import type {
   Action,
-  AuthSession,
   Case,
+  CaseOverview,
   DashboardData,
+  FocusArea,
+  Pagination,
   QueueOp,
   StaffUser,
 } from '../api'
@@ -20,17 +22,32 @@ export interface AppContextValue {
 
   /* data */
   dash: DashboardData
+  /** ONE page of cases, exactly as the server returned it (already filtered and sorted). */
   cases: Case[]
+  /** The server's paging for `cases`; null until the first response arrives. */
+  pagination: Pagination | null
+  /** Whole-caseload totals (not just this page); null until loaded. */
+  overview: CaseOverview | null
+  focusAreas: FocusArea[]
   actions: Action[]
   lateActions: Action[]
+  /** True only until the first page arrives. Later page changes use `fetching`. */
   loading: boolean
+  /** True while any page is being fetched. The previous page stays in `cases` meanwhile. */
+  fetching: boolean
   refreshCases: () => Promise<void>
 
-  /* filters */
+  /* paging: the current page lives in the URL (?page=) */
+  page: number
+  setPage: (page: number) => void
+
+  /* filters: sent to the server, which returns the matching page. Changing one goes back to page 1. */
+  /** A focus area id, or 'All'. */
   cat: string
   setCat: (cat: string) => void
   loc: string
   setLoc: (loc: string) => void
+  /** What the search box shows. The server is queried shortly after typing stops. */
   q: string
   setQ: (q: string) => void
 

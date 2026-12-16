@@ -2,7 +2,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { api, type CaseDetail } from '../api'
 import { useDocumentEvent } from '../hooks/useDocumentEvent'
-import { useApp } from '../state/AppContext'
 import { useCaseDrawer } from '../state/useCaseDrawer'
 import Button from './Button'
 import Pill from './Pill'
@@ -62,9 +61,10 @@ function personName(
 
 export default function CaseDrawer() {
   const { caseId, close } = useCaseDrawer()
-  const { cases } = useApp()
 
-  const selected = cases.find((c) => c.id === caseId) ?? null
+  // Open whenever the URL names a case. It must not depend on the case being in the list that
+  // is on screen: the list is one server page and changes with the page, search and category.
+  const selected = Boolean(caseId)
 
   const [detail, setDetail] = useState<CaseDetail | null>(null)
   const [loadingDetail, setLoadingDetail] = useState(false)

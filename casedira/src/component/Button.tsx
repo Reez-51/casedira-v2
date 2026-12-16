@@ -2,10 +2,8 @@ import type { ButtonHTMLAttributes } from 'react'
 
 const VARIANTS = {
   default: 'border-line bg-surface hover:border-brand',
-  /** Neutral, high-contrast (black in light mode, white in dark mode). */
-  primary: 'border-ink bg-ink text-surface',
-  /** Brand green, for the main "do it" action. */
-  accent: 'border-primary bg-primary font-semibold text-white hover:bg-primary-2',
+  /** Primary brand green, for the main "do it" action. */
+  primary: 'border-primary bg-primary font-semibold text-white hover:bg-primary-2',
 }
 
 const SIZES = {

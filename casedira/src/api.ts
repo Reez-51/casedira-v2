@@ -562,9 +562,7 @@ export interface CaseFilters {
   limit?: number
 }
 
-function buildQuery(
-  filters: Record<string, string | boolean | number | undefined>,
-): string {
+function buildQuery(filters: object): string {
   const params = new URLSearchParams()
 
   for (const [key, value] of Object.entries(filters)) {
@@ -618,10 +616,66 @@ async function getSubmissions(
   )
 }
 
+/* ---------------- CASE OVERVIEW ---------------- */
+
+/** Whole-caseload totals, independent of the page, search or category being viewed. */
+export interface CaseOverview {
+  total: number
+  open: number
+  onHold: number
+  closed: number
+  urgent: number
+  safety: number
+}
+
+/**
+ * The server reports counts only through `pagination.total`, so each number is one request for
+ * a single row. They are fetched together, once per load, not once per page.
+ */
+async function getCaseOverview(): Promise<CaseOverview> {
+  const count = async (filters: CaseFilters) =>
+    (await getCases({ ...filters, limit: 1 })).pagination.total
+
+  const [total, open, onHold, closed, urgent, safety] = await Promise.all([
+    count({}),
+    count({ status: 'open' }),
+    count({ status: 'on_hold' }),
+    count({ status: 'closed' }),
+    count({ urgent: true }),
+    count({ safety: true }),
+  ])
+
+  return { total, open, onHold, closed, urgent, safety }
+}
+
 /* ---------------- FOCUS AREAS API ---------------- */
 
-async function getFocusAreas() {
-  return get('/focus-areas')
+export interface FocusArea {
+  id: string
+  name: string
+}
+
+/**
+ * The response shape of GET /focus-areas isn't documented yet, so this takes the list whether
+ * it is bare or wrapped in an object (`{ focus_areas: [...] }`), and keeps the active ones.
+ * Each entry only needs the `{ id, name }` that a case's own `focus_area` already has.
+ */
+async function getFocusAreas(): Promise<FocusArea[]> {
+  const data = await get<unknown>('/focus-areas')
+
+  const list: unknown[] = Array.isArray(data)
+    ? data
+    : data && typeof data === 'object'
+      ? (Object.values(data).find(Array.isArray) ?? [])
+      : []
+
+  return list.flatMap((item) => {
+    if (!item || typeof item !== 'object') return []
+    const { id, name, active } = item as Record<string, unknown>
+    return typeof id === 'string' && typeof name === 'string' && active !== false
+      ? [{ id, name }]
+      : []
+  })
 }
 
 /* ---------------- API EXPORT ---------------- */
@@ -638,6 +692,7 @@ export const api = {
     (await getCases(filters)).cases,
 
   casesPage: getCases,
+  caseOverview: getCaseOverview,
   caseDetails: getCase,
 
   /* Submissions */

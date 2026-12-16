@@ -1,4 +1,5 @@
 import {
+  startTransition,
   useCallback,
   useEffect,
   useMemo,
@@ -11,10 +12,17 @@ import {
   api,
   type Action,
   type Case,
+  type CaseFilters,
+  type CaseOverview,
   type DashboardData,
+  type FocusArea,
+  type Pagination,
   type QueueOp,
   type StaffUser,
 } from '../api'
+
+import { lastPage } from '../pagination'
+import { useUrlParams } from '../url'
 
 import {
   AppContext,
@@ -22,9 +30,20 @@ import {
   type NewOp,
 } from './AppContext'
 
+import { PAGE_SIZE, caseListParams } from './caseListParams'
+
 const NO_DATA: DashboardData = {
   summary: 'Your case dashboard will appear here.',
 }
+
+/** One page of cases as the server sent it, with the paging that goes with it. */
+const NO_LIST: { cases: Case[]; pagination: Pagination | null } = {
+  cases: [],
+  pagination: null,
+}
+
+/** How long typing must pause before the server is asked to search. */
+const SEARCH_DELAY_MS = 300
 
 export function AppProvider({ children }: { children: ReactNode }) {
   /* ===== AUTHENTICATION ===== */
@@ -34,16 +53,54 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   /* ===== APPLICATION DATA ===== */
 
-  const [dash, setDash] = useState<DashboardData>(NO_DATA)
-  const [cases, setCases] = useState<Case[]>([])
+  const [list, setList] = useState(NO_LIST)
+  const [overview, setOverview] = useState<CaseOverview | null>(null)
+  const [focusAreas, setFocusAreas] = useState<FocusArea[]>([])
   const [actions] = useState<Action[]>([])
-  const [loading, setLoading] = useState(true)
 
-  /* ===== FILTERS ===== */
+  /* ===== PAGE (lives in the URL) ===== */
 
-  const [cat, setCat] = useState('All')
+  const [{ page }, setUrlParams] = useUrlParams(caseListParams)
+
+  const setPage = useCallback(
+    (next: number) => setUrlParams({ page: next }),
+    [setUrlParams],
+  )
+
+  /* ===== FILTERS (sent to the server; a change goes back to page 1) ===== */
+
+  const [catValue, setCatValue] = useState('All')
   const [loc, setLoc] = useState('All areas')
-  const [q, setQ] = useState('')
+  const [q, setQValue] = useState('')
+  const [appliedQ, setAppliedQ] = useState('')
+  const searchTimer = useRef<number | undefined>(undefined)
+
+  // A filter change and "back to page 1" must render together, or the server is first asked for
+  // the new filter on the OLD page (a wasted request, e.g. ?q=land&page=3). The router applies
+  // its URL change inside a transition, so the filter is set in one too. If that ever stops
+  // being true the cost is one extra request; the list stays correct because stale replies are
+  // ignored (see LOAD CASES).
+  const setCat = useCallback(
+    (value: string) => {
+      startTransition(() => setCatValue(value))
+      setUrlParams({ page: 1 }, { replace: true })
+    },
+    [setUrlParams],
+  )
+
+  const setQ = useCallback(
+    (value: string) => {
+      // The box updates at once; the server is asked once typing pauses.
+      setQValue(value)
+      window.clearTimeout(searchTimer.current)
+
+      searchTimer.current = window.setTimeout(() => {
+        startTransition(() => setAppliedQ(value.trim()))
+        setUrlParams({ page: 1 }, { replace: true })
+      }, SEARCH_DELAY_MS)
+    },
+    [setUrlParams],
+  )
 
   /* ===== TEMPORARY DRAFT STORAGE ===== */
 
@@ -88,43 +145,100 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     return () => {
       window.clearTimeout(toastTimer.current)
+      window.clearTimeout(searchTimer.current)
     }
   }, [])
 
-  /* ===== LOAD CASES ===== */
+  /* ===== LOAD CASES (one server page at a time) ===== */
 
-  const fetchCases = useCallback(async () => {
-    setLoading(true)
+  // Bumped by refreshCases() to fetch the current page and the totals again.
+  const [reloadKey, setReloadKey] = useState(0)
 
-    try {
-      const result = await api.cases()
+  // Everything the server needs to pick the page. Search, category and sort are the server's
+  // job: re-filtering or re-sorting one page in the browser would give wrong pages and totals.
+  const filters = useMemo<CaseFilters>(
+    () => ({
+      page,
+      limit: PAGE_SIZE,
+      q: appliedQ || undefined,
+      focus_area_id: catValue === 'All' ? undefined : catValue,
+      sort: 'priority',
+    }),
+    [page, appliedQ, catValue],
+  )
 
-      setCases(result)
+  // The query the shown page answers. "Fetching" is simply "the shown page isn't for the
+  // current query yet", so it is derived and no effect has to set it.
+  const queryKey = `${reloadKey}:${JSON.stringify(filters)}`
+  const [settledKey, setSettledKey] = useState<string | null>(null)
+  const fetching = Boolean(user) && settledKey !== queryKey
+  const loading = fetching && list.pagination === null
 
-      setDash({
-        active: result.filter((item) => item.status === 'Open').length,
-        completed: result.filter((item) => item.status === 'Closed').length,
-        pending: result.filter((item) => item.status === 'On hold').length,
-        summary: 'Case information loaded from the CaseDira server.',
-      })
-    } catch (error) {
-      showToast(
-        error instanceof Error
-          ? error.message
-          : 'Unable to load cases.',
-      )
-
-      throw error
-    } finally {
-      setLoading(false)
-    }
-  }, [showToast])
-
-  const refreshCases = useCallback(async () => {
+  useEffect(() => {
     if (!user) return
 
-    await fetchCases()
-  }, [user, fetchCases])
+    let cancelled = false
+
+    api.casesPage(filters).then(
+      ({ cases, pagination }) => {
+        if (cancelled) return
+
+        // A stale link (?page=99) or a result that shrank: go to the real last page.
+        // The page isn't shown; the new URL triggers the right fetch.
+        const last = lastPage(pagination)
+        if (page > last) {
+          setUrlParams({ page: last }, { replace: true })
+          return
+        }
+
+        setList({ cases, pagination })
+        setSettledKey(queryKey)
+      },
+      (error: unknown) => {
+        if (cancelled) return
+
+        // Keep showing the previous page; just say what went wrong.
+        showToast(
+          error instanceof Error ? error.message : 'Unable to load cases.',
+        )
+        setSettledKey(queryKey)
+      },
+    )
+
+    return () => {
+      cancelled = true
+    }
+  }, [user, filters, page, queryKey, setUrlParams, showToast])
+
+  // Whole-caseload numbers and the category list don't depend on the page, so they load once
+  // per sign-in (and on refresh). A failure here is silent: the list's own error already toasts.
+  useEffect(() => {
+    if (!user) return
+
+    let cancelled = false
+
+    api.caseOverview().then(
+      (result) => {
+        if (!cancelled) setOverview(result)
+      },
+      () => {},
+    )
+
+    api.focusAreas().then(
+      (result) => {
+        if (!cancelled) setFocusAreas(result)
+      },
+      () => {},
+    )
+
+    return () => {
+      cancelled = true
+    }
+  }, [user, reloadKey])
+
+  const refreshCases = useCallback(async () => {
+    setReloadKey((key) => key + 1)
+  }, [])
 
   /* ===== LOGIN ===== */
 
@@ -135,15 +249,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       try {
         const session = await api.login(email, password)
 
+        // Setting the user is what starts loading the cases (see the effect above).
         setUser(session.user)
-
-        await fetchCases()
 
         showToast(`Welcome, ${session.user.full_name}.`)
       } catch (error) {
         setUser(null)
-        setCases([])
-        setDash(NO_DATA)
 
         showToast(
           error instanceof Error
@@ -156,7 +267,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setAuthLoading(false)
       }
     },
-    [fetchCases, showToast],
+    [showToast],
   )
 
   /* ===== LOGOUT ===== */
@@ -165,14 +276,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
     try {
       await api.logout()
     } finally {
+      window.clearTimeout(searchTimer.current)
+
       setUser(null)
-      setCases([])
-      setDash(NO_DATA)
+      setList(NO_LIST)
+      setSettledKey(null)
+      setOverview(null)
+      setFocusAreas([])
       setDrafts({})
-      setCat('All')
+      setCatValue('All')
       setLoc('All areas')
-      setQ('')
-      setLoading(false)
+      setQValue('')
+      setAppliedQ('')
     }
   }, [])
 
@@ -187,31 +302,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
         if (cancelled) return
 
-        if (!session) {
-          setUser(null)
-          setCases([])
-          setLoading(false)
-          return
-        }
-
-        setUser(session.user)
-
-        const result = await api.cases()
-
-        if (cancelled) return
-
-        setCases(result)
-
-        setDash({
-          active: result.filter((item) => item.status === 'Open').length,
-          completed: result.filter((item) => item.status === 'Closed').length,
-          pending: result.filter((item) => item.status === 'On hold').length,
-          summary: 'Case information loaded from the CaseDira server.',
-        })
+        // With a user set, the cases load by themselves (see LOAD CASES).
+        setUser(session ? session.user : null)
       } catch (error) {
         if (!cancelled) {
           setUser(null)
-          setCases([])
           showToast(
             error instanceof Error
               ? error.message
@@ -221,7 +316,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
       } finally {
         if (!cancelled) {
           setAuthLoading(false)
-          setLoading(false)
         }
       }
     }
@@ -302,6 +396,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [actions],
   )
 
+  const dash = useMemo<DashboardData>(
+    () =>
+      overview
+        ? {
+            active: overview.open,
+            completed: overview.closed,
+            pending: overview.onHold,
+            summary: 'Case information loaded from the CaseDira server.',
+          }
+        : NO_DATA,
+    [overview],
+  )
+
   /* ===== CONTEXT VALUE ===== */
 
   const value = useMemo<AppContextValue>(
@@ -315,14 +422,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
       /* data */
       dash,
-      cases,
+      cases: list.cases,
+      pagination: list.pagination,
+      overview,
+      focusAreas,
       actions,
       lateActions,
       loading,
+      fetching,
       refreshCases,
 
+      /* paging */
+      page,
+      setPage,
+
       /* filters */
-      cat,
+      cat: catValue,
       setCat,
       loc,
       setLoc,
@@ -354,14 +469,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
       login,
       logout,
       dash,
-      cases,
+      list,
+      overview,
+      focusAreas,
       actions,
       lateActions,
       loading,
+      fetching,
       refreshCases,
-      cat,
+      page,
+      setPage,
+      catValue,
+      setCat,
       loc,
       q,
+      setQ,
       drafts,
       setDraft,
       clearDraft,
