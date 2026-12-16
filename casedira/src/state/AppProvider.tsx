@@ -30,7 +30,7 @@ import {
   type NewOp,
 } from './AppContext'
 
-import { PAGE_SIZE, caseListParams } from './caseListParams'
+import { MIN_SEARCH_LENGTH, PAGE_SIZE, caseListParams } from './caseListParams'
 
 const NO_DATA: DashboardData = {
   summary: 'Your case dashboard will appear here.',
@@ -164,7 +164,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     () => ({
       page,
       limit: PAGE_SIZE,
-      q: appliedQ || undefined,
+      q: appliedQ.length >= MIN_SEARCH_LENGTH ? appliedQ : undefined,
       focus_area_id: catValue === 'All' ? undefined : catValue,
       sort: 'priority',
     }),

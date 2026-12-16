@@ -6,6 +6,7 @@ import Pagination from '../component/Pagination'
 import Pill from '../component/Pill'
 import { shownRange } from '../pagination'
 import { useApp } from '../state/AppContext'
+import { MIN_SEARCH_LENGTH } from '../state/caseListParams'
 import { useCaseDrawer } from '../state/useCaseDrawer'
 import { initials } from '../utils'
 
@@ -56,7 +57,7 @@ export default function Dashboard() {
   // `cases` is ONE page, already searched, filtered and sorted (safety, then urgent first) by
   // the server. Nothing here re-filters or re-sorts it, or the pages and totals would be wrong.
   const rows = cases
-  const filtering = q.trim() !== '' || cat !== 'All'
+  const filtering = q.trim().length >= MIN_SEARCH_LENGTH || cat !== 'All'
 
   const categories = [{ id: 'All', name: 'All' }, ...focusAreas]
 

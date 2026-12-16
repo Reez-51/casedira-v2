@@ -1,0 +1,122 @@
+// Run with: npm test   (Node's built-in test runner; no extra dependencies)
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
+import { PERMISSIONS } from '../src/permissions.ts'
+import {
+  CASE_LIST_PATHS,
+  CASE_SECTIONS,
+  PATHS,
+  PUBLIC_ROUTES,
+  STAFF_ROUTES,
+  paramsAreIds,
+  returnPathFrom,
+} from '../src/routes.ts'
+
+const UUID = '22222222-2222-4222-8222-222222222222'
+
+describe('the route map', () => {
+  const paths = [...PUBLIC_ROUTES, ...STAFF_ROUTES].map((r) => r.path)
+
+  it('has no path twice, public or staff', () => {
+    assert.equal(new Set(paths).size, paths.length)
+  })
+
+  it('has every path in PATHS, and every route path from PATHS', () => {
+    const known = new Set<string>(Object.values(PATHS))
+    for (const path of paths) assert.ok(known.has(path), `${path} is not in PATHS`)
+    // /cases/:caseId is the nested case layout (CASE_SECTIONS), not a StaffRoute.
+    const routed = new Set<string>([...paths, PATHS.case])
+    for (const path of known) assert.ok(routed.has(path), `${path} is in PATHS but not routed`)
+  })
+
+  it('keeps public and staff apart', () => {
+    const staff = new Set(STAFF_ROUTES.map((r) => r.path))
+    for (const route of PUBLIC_ROUTES) assert.ok(!staff.has(route.path), route.path)
+  })
+
+  it('only asks for permissions the backend has', () => {
+    const known = new Set<string>(PERMISSIONS)
+    for (const route of STAFF_ROUTES) {
+      for (const key of [...(route.access?.all ?? []), ...(route.access?.any ?? [])]) {
+        assert.ok(known.has(key), `${route.path} asks for unknown permission ${key}`)
+      }
+    }
+  })
+
+  it('has `orOwn` name a real :param of the path', () => {
+    for (const route of STAFF_ROUTES) {
+      if (route.access?.orOwn) assert.ok(route.path.includes(`:${route.access.orOwn}`), route.path)
+    }
+  })
+
+  it('names every URL param like an id, because params are checked as UUIDs', () => {
+    for (const path of [...paths, PATHS.case]) {
+      for (const [, name] of path.matchAll(/:(\w+)/g)) assert.match(name, /Id$/, `${path} :${name}`)
+    }
+  })
+
+  it('draws only the sign-in page itself, and the sign-in family has its card', () => {
+    assert.deepEqual(PUBLIC_ROUTES.filter((r) => r.layout === 'self').map((r) => r.path), [PATHS.login])
+    assert.ok(PUBLIC_ROUTES.every((r) => r.page !== 'caseList' && r.page !== 'signedOut'))
+  })
+
+  it('keeps the case list pages in CASE_LIST_PATHS (search jumps to the dashboard from anywhere else)', () => {
+    assert.deepEqual([...CASE_LIST_PATHS].sort(), [PATHS.home, PATHS.cases, PATHS.followUps].sort())
+  })
+
+  it('has one index section and unique slugs for the case layout', () => {
+    assert.equal(CASE_SECTIONS.filter((s) => s.slug === '').length, 1)
+    assert.equal(new Set(CASE_SECTIONS.map((s) => s.slug)).size, CASE_SECTIONS.length)
+  })
+})
+
+describe('paramsAreIds', () => {
+  it('accepts UUIDs, in either case, and no params', () => {
+    assert.equal(paramsAreIds({}), true)
+    assert.equal(paramsAreIds({ caseId: UUID }), true)
+    assert.equal(paramsAreIds({ caseId: UUID.toUpperCase() }), true)
+  })
+
+  it('rejects anything that cannot be an id, so the server is never asked', () => {
+    for (const bad of ['', 'not-a-uuid', 'new', '123', `${UUID}x`, `x${UUID}`, `${UUID}/..`, '<script>']) {
+      assert.equal(paramsAreIds({ caseId: bad }), false, bad)
+    }
+    assert.equal(paramsAreIds({ caseId: undefined }), false)
+    assert.equal(paramsAreIds({ caseId: UUID, staffId: 'nope' }), false)
+  })
+
+  it('ignores the router catch-all param', () => {
+    assert.equal(paramsAreIds({ '*': 'anything/at/all' }), true)
+  })
+})
+
+describe('returnPathFrom', () => {
+  const from = (pathname: unknown, search?: unknown) => ({ from: { pathname, search } })
+
+  it('returns to the page the person was sent away from, with its query', () => {
+    assert.equal(returnPathFrom(from('/staff', '?x=1')), '/staff?x=1')
+    assert.equal(returnPathFrom(from('/cases/abc/notes', '')), '/cases/abc/notes')
+    assert.equal(returnPathFrom(from('/cases')), '/cases')
+  })
+
+  it('falls back to the dashboard', () => {
+    for (const state of [null, undefined, {}, 'x', 5, { from: null }, { from: {} }, from(42), from(undefined)]) {
+      assert.equal(returnPathFrom(state), PATHS.home)
+    }
+  })
+
+  it('never leaves the site (open redirect)', () => {
+    for (const bad of ['//evil.example', '///evil.example', 'https://evil.example/x', 'javascript:alert(1)', 'evil', '\\\\evil']) {
+      assert.equal(returnPathFrom(from(bad)), PATHS.home, bad)
+    }
+  })
+
+  it('never returns to the sign-in or sign-out pages', () => {
+    assert.equal(returnPathFrom(from(PATHS.login)), PATHS.home)
+    assert.equal(returnPathFrom(from(PATHS.logout)), PATHS.home)
+  })
+
+  it('ignores a search that is not a string', () => {
+    assert.equal(returnPathFrom(from('/staff', { evil: 1 })), '/staff')
+  })
+})

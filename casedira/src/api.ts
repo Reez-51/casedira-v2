@@ -650,20 +650,16 @@ export interface FocusArea {
 }
 
 /**
- * The response shape of GET /focus-areas isn't documented yet, so this takes the list whether
- * it is bare or wrapped in an object (`{ focus_areas: [...] }`), and keeps the active ones.
- * Each entry only needs the `{ id, name }` that a case's own `focus_area` already has.
+ * GET /focus-areas?active=true -> `{ focus_areas: [{ id, name, description, active, created_at }] }`
+ * (the OpenAPI document; `?active=true` is the one for pickers). Each entry only needs the
+ * `{ id, name }` that a case's own `focus_area` already has. Entries are still checked, because
+ * the response is data from outside.
  */
 async function getFocusAreas(): Promise<FocusArea[]> {
-  const data = await get<unknown>('/focus-areas')
+  const data = await get<{ focus_areas?: unknown }>('/focus-areas?active=true')
+  const list = Array.isArray(data?.focus_areas) ? data.focus_areas : []
 
-  const list: unknown[] = Array.isArray(data)
-    ? data
-    : data && typeof data === 'object'
-      ? (Object.values(data).find(Array.isArray) ?? [])
-      : []
-
-  return list.flatMap((item) => {
+  return list.flatMap((item: unknown) => {
     if (!item || typeof item !== 'object') return []
     const { id, name, active } = item as Record<string, unknown>
     return typeof id === 'string' && typeof name === 'string' && active !== false

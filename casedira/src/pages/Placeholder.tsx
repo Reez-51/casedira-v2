@@ -4,7 +4,12 @@ import Button from '../component/Button'
 import EmptyState from '../component/EmptyState'
 import { PATHS } from '../routes'
 
-/** Stand-in for modules that are not built yet (and for 404s / the signed-out screen). */
+const BACK_TO_DASHBOARD = { to: PATHS.home, label: 'Back to dashboard' }
+
+/**
+ * Stand-in for screens that are not built yet. `back` is the button underneath: the dashboard by
+ * default, or `null` for none (the public forms, which have no dashboard to go back to).
+ */
 export default function Placeholder({
   title,
   children = (
@@ -14,18 +19,22 @@ export default function Placeholder({
       The dashboard and case panel are fully working.
     </>
   ),
+  back = BACK_TO_DASHBOARD,
 }: {
   title: string
   children?: ReactNode
+  back?: { to: string; label: string } | null
 }) {
   const navigate = useNavigate()
   return (
     <EmptyState>
       <h2 className="text-2xl text-ink">{title}</h2>
       <p className="my-3.5">{children}</p>
-      <Button variant="primary" onClick={() => navigate(PATHS.home)}>
-        Back to dashboard
-      </Button>
+      {back && (
+        <Button variant="primary" onClick={() => navigate(back.to)}>
+          {back.label}
+        </Button>
+      )}
     </EmptyState>
   )
 }

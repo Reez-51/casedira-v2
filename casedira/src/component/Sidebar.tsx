@@ -1,19 +1,22 @@
 import { NavLink } from 'react-router-dom'
-import { APP_ROUTES, PATHS, type AppRoute } from '../routes'
+import { PATHS, STAFF_ROUTES, type NavItem as NavMeta, type StaffRoute } from '../routes'
 import { useApp } from '../state/AppContext'
+import { useCan } from '../state/useCan'
 
-const MAIN_ROUTES = APP_ROUTES.filter((r) => !r.footer)
-const FOOTER_ROUTES = APP_ROUTES.filter((r) => r.footer)
+// The sidebar is the staff routes that have a `nav`; who sees which is decided by `access`.
+type NavRoute = StaffRoute & { nav: NavMeta }
+const NAV_ROUTES = STAFF_ROUTES.filter((r): r is NavRoute => r.nav !== undefined)
 
-function NavItem({ route, badge }: { route: AppRoute; badge?: number }) {
+function NavItem({ route, badge }: { route: NavRoute; badge?: number }) {
   // NavLink sets aria-current="page" on the active link; the aria-[current=page] classes style it.
+  // Without `end`, it stays active on the nested pages too (/staff is active on /staff/history).
   return (
     <NavLink
       to={route.path}
       end={route.path === PATHS.home}
       className="flex items-center gap-[22px] rounded-[14px] px-5 py-4 text-left text-[17px] font-normal transition-colors duration-150 hover:bg-line aria-[current=page]:bg-brand-soft aria-[current=page]:text-brand phone:px-3.5 phone:py-2.5 phone:whitespace-nowrap"
     >
-      <i className="w-5 shrink-0 text-center text-brand not-italic">{route.icon}</i>
+      <i className="w-5 shrink-0 text-center text-brand not-italic">{route.nav.icon}</i>
       {route.label}
       {badge ? (
         <span className="ml-auto rounded-full bg-primary px-2 text-xs font-semibold text-white">
@@ -26,6 +29,12 @@ function NavItem({ route, badge }: { route: AppRoute; badge?: number }) {
 
 export default function Sidebar() {
   const { lateActions } = useApp()
+  const can = useCan()
+
+  // Only what this person may open. (Typing the URL of a hidden page still gets the "no access" page.)
+  const visible = NAV_ROUTES.filter((route) => can(route.access))
+  const mainRoutes = visible.filter((route) => !route.nav.footer)
+  const footerRoutes = visible.filter((route) => route.nav.footer)
 
   return (
     <aside className="sticky top-5 flex h-[calc(100vh-68px)] flex-col gap-1.5 overflow-auto rounded-[22px] bg-soft px-3.5 py-6 phone:static phone:h-auto phone:flex-row phone:overflow-x-auto phone:rounded-2xl phone:p-2">
@@ -47,16 +56,16 @@ export default function Sidebar() {
         <b className="font-display text-2xl/tight font-bold tracking-[0.06em]">CASEDIRA</b>
       </div>
 
-      {MAIN_ROUTES.map((route) => (
+      {mainRoutes.map((route) => (
         <NavItem
           key={route.path}
           route={route}
-          badge={route.overdueBadge ? lateActions.length : undefined}
+          badge={route.nav.overdueBadge ? lateActions.length : undefined}
         />
       ))}
 
       <div className="flex-1 phone:hidden" />
-      {FOOTER_ROUTES.map((route) => (
+      {footerRoutes.map((route) => (
         <NavItem key={route.path} route={route} />
       ))}
     </aside>
