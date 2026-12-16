@@ -42,6 +42,10 @@ const NO_LIST: { cases: Case[]; pagination: Pagination | null } = {
   pagination: null,
 }
 
+/** The offline queue is switched off, so it is always empty. A module constant keeps its identity
+ *  stable: a fresh `[]` per render would defeat the memoised context value. */
+const NO_QUEUE: QueueOp[] = []
+
 /** How long typing must pause before the server is asked to search. */
 const SEARCH_DELAY_MS = 300
 
@@ -368,8 +372,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   /* ===== DISABLED LEGACY OFFLINE QUEUE ===== */
 
-  const queue: QueueOp[] = []
-
   const enqueue = useCallback(
     (_op: NewOp) => {
       showToast(
@@ -454,7 +456,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       net,
       toggleNet,
       syncing: false,
-      queue,
+      queue: NO_QUEUE,
       enqueue,
       removeOp,
       syncNow,

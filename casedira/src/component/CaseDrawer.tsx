@@ -66,20 +66,22 @@ export default function CaseDrawer() {
   // is on screen: the list is one server page and changes with the page, search and category.
   const selected = Boolean(caseId)
 
-  const [detail, setDetail] = useState<CaseDetail | null>(null)
-  const [loadingDetail, setLoadingDetail] = useState(false)
-  const [error, setError] = useState('')
+  const [loadedDetail, setDetail] = useState<CaseDetail | null>(null)
+  const [loadingNow, setLoadingDetail] = useState(false)
+  const [loadError, setError] = useState('')
+
+  // With no case open the drawer shows nothing from the previous one. Derived on render rather
+  // than reset inside the effect (setting state synchronously in an effect cascades renders).
+  const c = caseId ? loadedDetail : null
+  const loadingDetail = Boolean(caseId) && loadingNow
+  const error = caseId ? loadError : ''
 
   useDocumentEvent('keydown', (e) => {
     if (e.key === 'Escape') close()
   })
 
   useEffect(() => {
-    if (!caseId) {
-      setDetail(null)
-      setError('')
-      return
-    }
+    if (!caseId) return
 
     let cancelled = false
 
@@ -115,8 +117,6 @@ export default function CaseDrawer() {
       cancelled = true
     }
   }, [caseId])
-
-  const c = detail
 
   return (
     <aside

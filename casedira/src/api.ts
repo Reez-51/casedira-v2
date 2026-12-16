@@ -449,12 +449,6 @@ const post = <T>(path: string, body: unknown) =>
     body,
   })
 
-const patch = <T>(path: string, body: unknown) =>
-  request<T>(path, {
-    method: 'PATCH',
-    body,
-  })
-
 /* ---------------- BACKEND CASE MAPPING ---------------- */
 
 function mapCase(record: BackendCase): Case {

@@ -22,6 +22,10 @@ export default defineConfig([
       globals: globals.browser,
     },
     rules: {
+      // A leading underscore marks a parameter that is deliberately unused (e.g. the stubbed
+      // legacy methods in api.ts keep their signature). TypeScript's `noUnusedParameters`
+      // already treats it that way; this makes ESLint agree. Unused variables still error.
+      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
       // Bare `localStorage` ...
       'no-restricted-globals': [
         'error',
