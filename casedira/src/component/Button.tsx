@@ -2,7 +2,7 @@ import type { ButtonHTMLAttributes } from 'react'
 
 const VARIANTS = {
   default: 'border-line bg-surface hover:border-brand',
-  /** Primary brand green, for the main "do it" action. */
+  /** Brand-colour fill (the `primary` token), for the main "do it" action. */
   primary: 'border-primary bg-primary font-semibold text-white hover:bg-primary-2',
 }
 

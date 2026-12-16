@@ -81,7 +81,7 @@ function LoginPage() {
     <main className="flex min-h-screen items-center justify-center bg-surface px-4 py-10">
       <section className="w-full max-w-md rounded-2xl bg-white p-8 shadow-sm">
         <div className="mb-8">
-          <h1 className="text-3xl font-bold tracking-tight text-gray-900">
+          <h1 className="text-3xl font-bold tracking-tight text-primary">
             CaseDira
           </h1>
           <p className="mt-2 text-sm text-gray-500">
@@ -113,7 +113,7 @@ function LoginPage() {
               required
               value={email}
               onChange={(event) => setEmail(event.target.value)}
-              className="w-full rounded-lg border border-gray-300 px-3 py-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+              className="w-full rounded-lg border border-gray-300 px-3 py-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
               placeholder="you@example.com"
             />
           </div>
@@ -133,7 +133,7 @@ function LoginPage() {
               required
               value={password}
               onChange={(event) => setPassword(event.target.value)}
-              className="w-full rounded-lg border border-gray-300 px-3 py-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+              className="w-full rounded-lg border border-gray-300 px-3 py-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
               placeholder="Enter your password"
             />
           </div>
@@ -150,7 +150,7 @@ function LoginPage() {
           <button
             type="submit"
             disabled={submitting}
-            className="w-full rounded-lg bg-gray-900 px-4 py-3 text-sm font-semibold text-white transition hover:bg-gray-700 disabled:cursor-not-allowed disabled:opacity-60"
+            className="w-full rounded-lg bg-primary px-4 py-3 text-sm font-semibold text-white transition hover:bg-primary-2 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {submitting ? 'Signing in...' : 'Sign in'}
           </button>
@@ -205,7 +205,7 @@ function SignOutPage() {
         type="button"
         onClick={handleLogout}
         disabled={working}
-        className="mt-6 rounded-lg bg-gray-900 px-5 py-3 text-sm font-semibold text-white disabled:opacity-60"
+        className="mt-6 rounded-lg bg-primary px-5 py-3 text-sm font-semibold text-white hover:bg-primary-2 disabled:opacity-60"
       >
         {working ? 'Signing out...' : 'Confirm sign out'}
       </button>

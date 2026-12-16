@@ -7,17 +7,31 @@
 
 /* Static tokens -> utilities such as bg-primary, font-display, bg-hero, animate-shimmer */
 @theme {
-  /* Brand fills (always have white text on top). */
-  --color-primary: #14532d;
-  --color-primary-2: #166534;
+  /* ---- THE BRAND PALETTE: the only place the brand colour is defined. ----
+     Every shade is the same hue (199deg) as the primary; each was checked for WCAG contrast.
+     Re-branding = editing these four values (and the two copies listed in CLAUDE.md that CSS
+     cannot reach: public/favicon.svg and the theme-color meta in index.html).
+
+     primary        THE brand colour. Buttons, selected chips, badges, hero. White text on it: 8.8:1.
+     primary-2      Hover/pressed step of a primary fill. White text on it: 6.7:1.
+     primary-deep   Darkest shade, for the far end of gradients (avatars, hero).
+     primary-light  Light tint for dark mode (see --brand below) and the hero glow. 8.8:1 on dark surfaces. */
+  --color-primary: #1f5066;
+  --color-primary-2: #26627d;
+  --color-primary-deep: #0d222b;
+  --color-primary-light: #81beda;
 
   --font-sans: "Instrument Sans", system-ui, sans-serif;
   --font-display: "Bricolage Grotesque", Georgia, serif;
 
-  /* Dashboard hero banner. */
+  /* Dashboard hero banner (white text on top: >= 4.5:1 across the whole gradient). */
   --background-image-hero:
-    radial-gradient(circle at 88% 12%, rgb(74 222 128 / 0.45), transparent 42%),
-    linear-gradient(135deg, #052e16, #14532d);
+    radial-gradient(
+      circle at 88% 12%,
+      color-mix(in srgb, var(--color-primary-light) 30%, transparent),
+      transparent 42%
+    ),
+    linear-gradient(135deg, var(--color-primary-deep), var(--color-primary));
 
   --animate-shimmer: shimmer 1.2s infinite;
   @keyframes shimmer {
@@ -76,8 +90,10 @@
     --line: #ececec;
     --ink: #151515;
     --mute: #7a7f84;
-    --brand: #166534;
-    --brand-soft: #dcfce7;
+    /* Brand as TEXT, icons, focus rings and thin accents (8.8:1 on surface, 7.2:1 on brand-soft).
+       brand-soft is the tinted background behind them (active nav item, bell button). */
+    --brand: var(--color-primary);
+    --brand-soft: #e6f0f4;
     --ok: #1f7a5a;
     --ok-soft: #dff2ea;
     --warn: #7a4c06;
@@ -93,8 +109,10 @@
       --line: #2c2f33;
       --ink: #f1f1f1;
       --mute: #9aa0a6;
-      --brand: #4ade80;
-      --brand-soft: #143d26;
+      /* The primary is too dark to read on dark surfaces, so text/icons switch to its light tint
+         (8.8:1 on surface, 7.8:1 on soft, 6.3:1 on brand-soft). Fills keep the real primary. */
+      --brand: var(--color-primary-light);
+      --brand-soft: #193643;
       --ok: #6fd3ac;
       --ok-soft: #1b3b30;
       --warn: #f6d9a8;

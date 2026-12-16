@@ -14,7 +14,7 @@ export default function Avatar({
 }) {
   return (
     <span
-      className={`grid flex-none place-items-center bg-linear-to-br from-primary-2 to-green-950 font-bold text-white ${SIZES[size]}`}
+      className={`grid flex-none place-items-center bg-linear-to-br from-primary-2 to-primary-deep font-bold text-white ${SIZES[size]}`}
     >
       {children}
     </span>
