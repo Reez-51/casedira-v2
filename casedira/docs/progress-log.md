@@ -4,6 +4,19 @@ Newest first. Plan and requirements: [implementation-plan.md](implementation-pla
 
 ---
 
+## Dashboard greeting and fixed sidebar logo (2026-12-17)
+
+**Verdict: both changes done and verified in a real browser against the stand-in server (not the live API).**
+
+- **Greeting:** the top bar now says "Good afternoon, ThankGod" for "ThankGod Sunday". It reads `user.full_name` from the signed-in profile (`GET /auth/me`) through a new pure helper `firstName()` in `src/format.ts` (first word; a leading title such as "Dr." or "Barr" is skipped; no name falls back to "Staff member" as before). The time-based wording is unchanged. The full name is untouched in the user chip, the menu, the avatar initials and Settings (checked).
+- **Sidebar:** the whole `<aside>` used to be the scroll container, so the logo scrolled away with the menu, and the last items (Settings, FAQ, Help, Log out) sat below the fold at 900px high. Now the logo block is fixed and only a `<nav aria-label="Main">` scrolls. The logo SVG and wordmark are byte-for-byte the same markup; width, padding, colours, radius and item sizes are the same (geometry compared before and after at desktop, tablet, a 520px-high window and phone: identical). One deliberate tweak: the sticky offset is `top-[34px]` instead of `top-5` (20px), so the sidebar no longer drifts up 14px when scrolling starts.
+- **Files:** `src/component/Sidebar.tsx`, `src/component/Topbar.tsx`, `src/format.ts`, `tests/format.test.ts` (4 new tests), `CLAUDE.md`, this log.
+- **Tests:** `npm run lint` clean; `npm run build` passes; `npm test` **742/742**. Browser, 52 checks: greeting for 7 hours (0, 9, 11, 12, 17, 18, 23) and 4 name shapes; full name still in chip, initials and Settings; the page scrolled 1, 14, 300 and 900px with the logo and wordmark not moving a pixel; the nav scrolling alone in a 520px-high window and reaching "Log out"; focus ring has room; the nav scroll position survives a route change; the same shell on 6 other authenticated routes; tablet (260px, no sideways scroll); phone (unchanged strip). Regression: all routes at 3 widths clean, navigation 37 ok, permissions 71 ok.
+- **Not changed, by design:** on phones the logo stays hidden and the sidebar stays a horizontal strip at the top of the page (the existing design); it is not sticky there.
+- **Not done:** the real server; a person's keyboard and screen-reader pass.
+
+---
+
 ## AI Assistant card on the dashboard (2026-12-17)
 
 **Verdict: the card is built and verified in a real browser against a stand-in server generated from the OpenAPI document (0 contract violations). The priorities and counts are real data worked out by fixed rules, NOT AI. Insights, case summaries and chat are built but NOT CONNECTED: there is no AI service or endpoint, so the app shows "AI service not connected" and produces no AI text. The connected paths were exercised only against a throwaway stand-in assistant; they have never run against a real service. Nothing was run against the real server.** Write-up, proposed contract and the data-protection decision for the owner: [ai-assistant.md](ai-assistant.md).

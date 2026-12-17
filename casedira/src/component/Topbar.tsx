@@ -2,6 +2,7 @@
 import { Bell } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { firstName } from '../format'
 import { useDocumentEvent } from '../hooks/useDocumentEvent'
 import { CASE_LIST_PATHS, PATHS } from '../routes'
 import { useApp } from '../state/AppContext'
@@ -68,6 +69,8 @@ export default function Topbar() {
   const dot = online ? 'bg-green-500' : 'bg-bad'
 
   const fullName = user?.full_name || 'Staff member'
+  // The greeting uses the first name only; the full name stays in the user menu and everywhere else.
+  const greetingName = firstName(user?.full_name, fullName)
   const staffRole = user?.title || user?.role || 'CaseDira staff'
 
   return (
@@ -75,7 +78,7 @@ export default function Topbar() {
       <div>
         <div className="text-[19px] text-mute">
           {hello},{' '}
-          <b className="font-semibold text-ink">{fullName}</b>
+          <b className="font-semibold text-ink">{greetingName}</b>
         </div>
 
         <div className="mt-0.5 text-sm text-mute">

@@ -52,8 +52,11 @@ export default function Sidebar() {
   const footerRoutes = visible.filter((route) => route.nav.footer)
 
   return (
-    <aside className="sticky top-5 flex h-[calc(100vh-68px)] flex-col gap-1.5 overflow-auto rounded-[22px] bg-soft px-3.5 py-6 phone:static phone:h-auto phone:flex-row phone:overflow-x-auto phone:rounded-2xl phone:p-2">
-      <div className="pt-1.5 pb-7 text-center text-brand phone:hidden">
+    // The sidebar itself never scrolls: the logo is a fixed block at the top and only <nav> scrolls, so
+    // the brand stays put however many items there are or however short the window is. `top-[34px]` is
+    // where it rests (20px page margin + 14px shell padding), so it does not move at all when the page scrolls.
+    <aside className="sticky top-[34px] flex h-[calc(100vh-68px)] flex-col gap-1.5 overflow-hidden rounded-[22px] bg-soft px-3.5 py-6 phone:static phone:h-auto phone:flex-row phone:overflow-visible phone:rounded-2xl phone:p-2">
+      <div className="shrink-0 pt-1.5 pb-7 text-center text-brand phone:hidden">
         <svg
           className="mx-auto mb-1"
           width="64"
@@ -71,18 +74,24 @@ export default function Sidebar() {
         <b className="font-display text-2xl/tight font-bold tracking-[0.06em]">CASEDIRA</b>
       </div>
 
-      {mainRoutes.map((route) => (
-        <NavItem
-          key={route.path}
-          route={route}
-          badge={route.nav.overdueBadge ? overdueTasks : undefined}
-        />
-      ))}
+      {/* -m-1 p-1: room for the 4px focus ring, which a scroll container would otherwise cut off at its edge. */}
+      <nav
+        aria-label="Main"
+        className="-m-1 flex min-h-0 min-w-0 flex-1 flex-col gap-1.5 overflow-y-auto overscroll-contain p-1 phone:flex-row phone:overflow-x-auto phone:overflow-y-hidden"
+      >
+        {mainRoutes.map((route) => (
+          <NavItem
+            key={route.path}
+            route={route}
+            badge={route.nav.overdueBadge ? overdueTasks : undefined}
+          />
+        ))}
 
-      <div className="flex-1 phone:hidden" />
-      {footerRoutes.map((route) => (
-        <NavItem key={route.path} route={route} />
-      ))}
+        <div className="flex-1 phone:hidden" />
+        {footerRoutes.map((route) => (
+          <NavItem key={route.path} route={route} />
+        ))}
+      </nav>
     </aside>
   )
 }

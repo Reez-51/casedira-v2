@@ -65,3 +65,19 @@ export function personName(person: { full_name?: string | null; id?: string } | 
   if (!person) return fallback
   return person.full_name || person.id || 'A colleague'
 }
+
+/** Titles that come before the first name. "Dr. Ada Obi" is greeted as "Ada", not "Dr.". */
+const HONORIFICS = new Set(['mr', 'mrs', 'ms', 'miss', 'mx', 'dr', 'prof', 'professor', 'rev', 'hon', 'sir', 'chief', 'barr', 'engr', 'alhaji', 'alhaja'])
+
+/**
+ * The main (first) name of a person, for a greeting: "ThankGod Sunday" -> "ThankGod". A leading title is
+ * skipped when a name follows it. With no usable name it returns `fallback`. The full name is not changed
+ * anywhere else; this is only for addressing the person.
+ */
+export function firstName(fullName: string | null | undefined, fallback = ''): string {
+  const parts = (fullName ?? '').trim().split(/\s+/).filter(Boolean)
+  if (parts.length === 0) return fallback
+  const isTitle = (word: string) => HONORIFICS.has(word.replace(/\.+$/, '').toLowerCase())
+  const first = parts.length > 1 && isTitle(parts[0]) ? parts[1] : parts[0]
+  return first
+}
