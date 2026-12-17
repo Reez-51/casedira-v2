@@ -60,12 +60,30 @@ export const staffUrl = (id: string) => `/staff/${encodeURIComponent(id)}`
 /** Which page component a route renders. */
 export type PageKind =
   | 'login' // the existing sign-in form
-  | 'caseList' // the Dashboard (`/`, `/cases` and `/follow-ups` share it on purpose)
+  | 'caseList' // the Dashboard (`/` and `/cases` share it on purpose)
   | 'signedOut' // the sign-out confirmation
-  | 'emailLink' // a page reached from an emailed link: reads the #token, then clears it (form not built yet)
-  | 'acceptInvite' // /accept-invite: the invited person chooses a password (built)
-  | 'inviteStaff' // /staff/invite: invite a paralegal or a supervisor, resend an invitation (built)
-  | 'placeholder' // not built yet
+  | 'redirect' // sends the visitor to `redirectTo` (an old path that moved)
+  | 'forgotPassword' // /forgot-password: ask for a reset link
+  | 'resetPassword' // /reset-password: choose a new password with the emailed link
+  | 'acceptInvite' // /accept-invite: the invited person chooses a password
+  | 'submitCase' // /submit: the open case-submission form
+  | 'submissionStatus' // /submit/status
+  | 'applyForm' // /apply: the open paralegal application
+  | 'applicationStatus' // /apply/status
+  | 'newCase' // /cases/new
+  | 'tasks' // /tasks
+  | 'submissions' // /submissions
+  | 'submission' // /submissions/:submissionId
+  | 'applications' // /applications
+  | 'application' // /applications/:applicationId
+  | 'staffList' // /staff
+  | 'staffHistory' // /staff/history
+  | 'inviteStaff' // /staff/invite: invite a paralegal or a supervisor, resend an invitation
+  | 'staffMember' // /staff/:staffId
+  | 'focusAreas' // /focus-areas
+  | 'intakeLinks' // /intake-links
+  | 'settings' // /settings
+  | 'placeholder' // not built yet (no endpoint in the documentation)
 
 /** How a public route is framed. `self` = the page draws its own frame (the sign-in form). */
 export type PublicLayout = 'self' | 'auth' | 'form'
@@ -77,6 +95,8 @@ export interface RouteBase {
   page: PageKind
   /** One line for the placeholder page, from the documentation's own summary. */
   description?: string
+  /** For `page: 'redirect'`: where the old path now lives. */
+  redirectTo?: string
   /** The documented endpoints this screen is built on. Empty = not in the documentation. */
   api: readonly string[]
 }
@@ -113,7 +133,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   {
     path: PATHS.forgotPassword,
     label: 'Forgot password',
-    page: 'placeholder',
+    page: 'forgotPassword',
     layout: 'auth',
     description: 'Ask for a password-reset link by email.',
     api: ['POST /auth/forgot-password'],
@@ -122,7 +142,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
     // The backend's reset email links here, with the token in the #fragment.
     path: PATHS.resetPassword,
     label: 'Reset password',
-    page: 'emailLink',
+    page: 'resetPassword',
     layout: 'auth',
     description: 'Choose a new password with the link from your email.',
     api: ['POST /auth/reset-password'],
@@ -139,7 +159,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   {
     path: PATHS.submit,
     label: 'Submit a case',
-    page: 'placeholder',
+    page: 'submitCase',
     layout: 'form',
     description: 'The open case-submission form. No login is needed.',
     api: ['GET /public/focus-areas', 'POST /public/submissions/uploads', 'POST /public/submissions'],
@@ -147,7 +167,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   {
     path: PATHS.submitStatus,
     label: 'Check on a submission',
-    page: 'placeholder',
+    page: 'submissionStatus',
     layout: 'form',
     description: 'Check how a submission is going, with its reference and access code.',
     api: ['POST /public/submissions/status'],
@@ -155,7 +175,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   {
     path: PATHS.apply,
     label: 'Apply to become a paralegal',
-    page: 'placeholder',
+    page: 'applyForm',
     layout: 'form',
     description: 'The open application form for people who want to become paralegals.',
     api: ['GET /public/focus-areas', 'POST /public/applications/uploads', 'POST /public/applications'],
@@ -163,7 +183,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   {
     path: PATHS.applyStatus,
     label: 'Check on an application',
-    page: 'placeholder',
+    page: 'applicationStatus',
     layout: 'form',
     description: 'Check on, or withdraw, an application with its reference and access code.',
     api: ['POST /public/applications/status', 'POST /public/applications/withdraw'],
@@ -198,33 +218,34 @@ export const STAFF_ROUTES: readonly StaffRoute[] = [
     // Creating needs create_cases, and view_all_cases to see the case afterwards (POST /cases).
     path: PATHS.newCase,
     label: 'New case',
-    page: 'placeholder',
+    page: 'newCase',
     access: { all: ['create_cases', 'view_all_cases'] },
     description: 'Open a case directly, for a walk-in client.',
     api: ['POST /cases', 'GET /focus-areas'],
   },
   {
-    // NOT in the documentation under this name: the backend's equivalent is /tasks. It shows the
-    // case list, as before; whether it should become /tasks is a product decision.
-    path: PATHS.followUps,
-    label: 'Follow-ups',
-    page: 'caseList',
-    nav: { icon: '↻', overdueBadge: true },
-    api: [],
-  },
-  {
-    // Documented (GET /tasks) but not in the sidebar yet: see the note on /follow-ups.
+    // The backend's name for follow-ups and deadlines is "tasks" (GET /tasks). The overdue badge
+    // counts open tasks assigned to the signed-in person whose due date is before today.
     path: PATHS.tasks,
     label: 'Tasks',
-    page: 'placeholder',
-    description: 'Tasks and deadlines across the cases you may see: "my tasks" and a calendar.',
+    page: 'tasks',
+    nav: { icon: '↻', overdueBadge: true },
+    description: 'Tasks and deadlines across the cases you may see: "my tasks", overdue and upcoming.',
     api: ['GET /tasks'],
+  },
+  {
+    // The old name of the sidebar item. `/follow-ups` is not in the documentation; /tasks is.
+    path: PATHS.followUps,
+    label: 'Follow-ups',
+    page: 'redirect',
+    redirectTo: PATHS.tasks,
+    api: [],
   },
 
   {
     path: PATHS.submissions,
     label: 'Submissions',
-    page: 'placeholder',
+    page: 'submissions',
     access: SUBMISSIONS_ACCESS,
     nav: { icon: '✉' },
     description: 'The inbox of case submissions: triage by stage, conflict check and notes.',
@@ -233,7 +254,7 @@ export const STAFF_ROUTES: readonly StaffRoute[] = [
   {
     path: PATHS.submission,
     label: 'Submission',
-    page: 'placeholder',
+    page: 'submission',
     access: SUBMISSIONS_ACCESS,
     description: 'One submission in full, with its files and history.',
     api: [
@@ -247,7 +268,7 @@ export const STAFF_ROUTES: readonly StaffRoute[] = [
   {
     path: PATHS.applications,
     label: 'Applications',
-    page: 'placeholder',
+    page: 'applications',
     access: APPLICATIONS_ACCESS,
     nav: { icon: '✎' },
     description: 'Paralegal applications: stages, notes and files.',
@@ -256,7 +277,7 @@ export const STAFF_ROUTES: readonly StaffRoute[] = [
   {
     path: PATHS.application,
     label: 'Application',
-    page: 'placeholder',
+    page: 'application',
     access: APPLICATIONS_ACCESS,
     description: 'One application in full, with its referees, files and history.',
     api: [
@@ -270,7 +291,7 @@ export const STAFF_ROUTES: readonly StaffRoute[] = [
   {
     path: PATHS.staff,
     label: 'Staff',
-    page: 'placeholder',
+    page: 'staffList',
     access: { all: ['view_staff'] },
     nav: { icon: '☻' },
     description: 'The team: supervisors and paralegals.',
@@ -279,7 +300,7 @@ export const STAFF_ROUTES: readonly StaffRoute[] = [
   {
     path: PATHS.staffHistory,
     label: 'Staff history',
-    page: 'placeholder',
+    page: 'staffHistory',
     access: { all: ['view_staff'] },
     description: 'Who changed whom: the audit trail of the team.',
     api: ['GET /staff/history'],
@@ -303,7 +324,7 @@ export const STAFF_ROUTES: readonly StaffRoute[] = [
     // "Needs view_staff, except that anyone may read their own" (GET /staff/{id}).
     path: PATHS.staffMember,
     label: 'Staff member',
-    page: 'placeholder',
+    page: 'staffMember',
     access: { all: ['view_staff'], orOwn: 'staffId' },
     description: 'One person: their details, status, permissions and focus areas.',
     api: [
@@ -315,13 +336,15 @@ export const STAFF_ROUTES: readonly StaffRoute[] = [
       'GET /staff/{id}/focus-areas',
       'PUT /staff/{id}/focus-areas',
       'POST /staff/{id}/resend-invite',
+      'GET /staff/history',
+      'GET /focus-areas',
     ],
   },
   {
     // Any signed-in staff may list them; creating or changing one needs manage_focus_areas.
     path: PATHS.focusAreas,
     label: 'Focus areas',
-    page: 'placeholder',
+    page: 'focusAreas',
     nav: { icon: '◎' },
     description: 'The categories cases belong to.',
     api: ['GET /focus-areas', 'POST /focus-areas', 'PATCH /focus-areas/{id}'],
@@ -330,8 +353,8 @@ export const STAFF_ROUTES: readonly StaffRoute[] = [
   /* Pages that were here before this route map and have NO endpoint in the documentation.
      They are kept as they were (a placeholder in the sidebar); each is a product decision. */
   { path: PATHS.communityMembers, label: 'Community members', page: 'placeholder', nav: { icon: '☺' }, api: [] },
-  { path: PATHS.intakeLinks, label: 'Intake links', page: 'placeholder', nav: { icon: '⛓' }, api: [] },
-  { path: PATHS.settings, label: 'Settings', page: 'placeholder', nav: { icon: '⚙' }, api: [] },
+  { path: PATHS.intakeLinks, label: 'Intake links', page: 'intakeLinks', nav: { icon: '⛓' }, api: ['GET /public/focus-areas'] },
+  { path: PATHS.settings, label: 'Settings', page: 'settings', nav: { icon: '⚙' }, api: ['GET /auth/me'] },
   { path: PATHS.faq, label: 'FAQ', page: 'placeholder', nav: { icon: '?' }, api: [] },
   { path: PATHS.help, label: 'Contact us / Help', page: 'placeholder', nav: { icon: '✆' }, api: [] },
 
@@ -453,4 +476,12 @@ export function activatedEmailFrom(state: unknown): string | null {
   const email = (state as { activated?: unknown } | null)?.activated
   if (typeof email !== 'string' || email.length === 0 || email.length > 254) return null
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : null
+}
+
+/**
+ * After a password reset (`/reset-password`) the person is sent to the sign-in page with router state
+ * `{ passwordReset: true }`; the form shows a "password changed" note. Only a literal `true` counts.
+ */
+export function passwordResetFrom(state: unknown): boolean {
+  return (state as { passwordReset?: unknown } | null)?.passwordReset === true
 }

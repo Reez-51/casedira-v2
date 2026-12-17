@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
-import { Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { AuthShell } from '../component/AuthLayout'
-import { activatedEmailFrom, returnPathFrom } from '../routes'
+import { PATHS, activatedEmailFrom, passwordResetFrom, returnPathFrom } from '../routes'
 import { useApp } from '../state/AppContext'
 
 /**
@@ -15,6 +15,8 @@ export default function LoginPage() {
   const returnTo = returnPathFrom(state)
   // Sent here by /accept-invite after the account was activated: say so, and fill in the email.
   const activatedEmail = activatedEmailFrom(state)
+  // Sent here by /reset-password after the password was changed.
+  const passwordWasReset = passwordResetFrom(state)
 
   const [email, setEmail] = useState(activatedEmail ?? '')
   const [password, setPassword] = useState('')
@@ -68,6 +70,12 @@ export default function LoginPage() {
         </div>
       )}
 
+      {passwordWasReset && (
+        <div role="status" className="mb-5 rounded-lg bg-green-50 p-3 text-sm text-green-800">
+          Your password was changed. Sign in with the new password.
+        </div>
+      )}
+
       <form onSubmit={handleSubmit} className="space-y-5">
         <div>
           <label
@@ -101,7 +109,7 @@ export default function LoginPage() {
             id="password"
             type="password"
             autoComplete="current-password"
-            autoFocus={activatedEmail !== null}
+            autoFocus={activatedEmail !== null || passwordWasReset}
             required
             value={password}
             onChange={(event) => setPassword(event.target.value)}
@@ -109,6 +117,12 @@ export default function LoginPage() {
             placeholder="Enter your password"
           />
         </div>
+
+        <p className="-mt-2 text-right text-sm">
+          <Link to={PATHS.forgotPassword} className="font-medium text-primary hover:underline">
+            Forgot your password?
+          </Link>
+        </p>
 
         {error && (
           <div

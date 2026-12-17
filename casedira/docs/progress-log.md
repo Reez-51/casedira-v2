@@ -4,6 +4,19 @@ Newest first. Plan and requirements: [implementation-plan.md](implementation-pla
 
 ---
 
+## Screens build: every missing screen (2026-12-17)
+
+**Verdict: all 22 missing screens built, 5 incomplete items fixed, 2 of 5 no-endpoint pages built from documented data; verified in a real browser against a stand-in server generated from the OpenAPI document (with contract checks); NOT run against the real server.** Full audit, per-screen endpoints and the list of what is unverified: [screen-audit.md](screen-audit.md).
+
+- **How it was done:** shared groundwork first (`format.ts`, `useResource`, `useAction`, `Field`, `DataTable`, `PageHeader`, state views; a page kind per route in `routes.ts`; `/follow-ups` redirect; the real overdue count), then five agents built disjoint areas in parallel (public portal and password pages; submissions and applications; case page shell, overview, timeline, notes, new case; parties, documents, tasks; staff, history, member page, focus areas). Intake links, Settings and the dead-control fixes were done by hand.
+- **Endpoints:** 61 of 64 documented operations are used by a screen (not used: `GET /`, `/health`, `/health/detailed`).
+- **Tests:** `npm run lint` clean; `npm run build` passes; `npm test` **712/712** (182 before); browser: 35 routes at 3 widths, interaction flows (cases, documents, staff, submissions, applications, public forms) and permission personas, 14 forced-500 screens, regression probes pagination 40/40, drawer pass, invitation 75/75, routing 98/120 (22 deliberate differences, listed in the audit).
+- **Typography (same day, owner request):** every heading is Manrope (`h1` 700, `h2` 600, `h3`-`h6` 500) through one un-layered block in `index.css`; 180 headings checked on every route. Body text, colours, layouts untouched. The sidebar wordmark keeps its logo font.
+- **Found while testing:** nothing that needed a code fix beyond the above, except the staff member page not refreshing the top bar after a self-edit (fixed: `refreshUser`).
+- **Open (also in the audit):** privacy-notice text and version for the public forms (`src/forms/publicConsent.ts`); Turnstile and the live server untested; new screens are online-only (no offline write queue); decisions for Community members, FAQ and Help.
+
+---
+
 ## Invitation workflow: invite, accept, sign in (2026-12-16; pulled forward from Sessions 2 and 8)
 
 **Verdict: built and verified in a browser against a local model of the documented contract, and against the real server only for rejected input. The real chain (a delivered email, a real acceptance, the first real sign-in) is NOT tested, and cannot work from a browser until the API's CORS list allows the app's origin.** Write-up and manual test steps: [invitations.md](invitations.md).

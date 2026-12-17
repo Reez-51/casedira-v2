@@ -8,6 +8,7 @@
    backend's httpOnly cookie.
    ========================================================= */
 
+import { addDaysIso } from './format'
 import { API_BASE_URL, ApiError, TURNSTILE_SITE_KEY, http, type RequestOptions } from './http'
 
 /* ---------------- GENERAL TYPES ---------------- */
@@ -48,14 +49,6 @@ export interface DashboardData {
   health?: number
   weekDelta?: string
   summary: string
-}
-
-export interface Action {
-  id: string
-  label: string
-  caseId: string
-  progress: number
-  late?: boolean
 }
 
 export interface QueueOp {
@@ -443,6 +436,21 @@ async function getFocusAreas(): Promise<FocusArea[]> {
   })
 }
 
+/* ---------------- TASKS: the overdue count ---------------- */
+
+/**
+ * "My overdue tasks": `GET /tasks?assigned_to=me&status=open&due_to=<yesterday>`. The documentation
+ * says the server never decides what "today" is, the caller does, so `due_to` is yesterday's
+ * calendar date in this browser's timezone. The count is the page's `pagination.total` (limit 1).
+ */
+async function getOverdueTaskCount(): Promise<number> {
+  const data = await get<{ pagination?: { total?: unknown } }>('/tasks', {
+    query: { assigned_to: 'me', status: 'open', due_to: addDaysIso(-1), limit: 1 },
+  })
+  const total = data?.pagination?.total
+  return typeof total === 'number' && Number.isFinite(total) && total > 0 ? total : 0
+}
+
 /* ---------------- API EXPORT ---------------- */
 
 export const api = {
@@ -473,7 +481,8 @@ export const api = {
     summary: 'Dashboard statistics are not yet connected.',
   }),
 
-  actions: async (): Promise<Action[]> => [],
+  /* Tasks */
+  overdueTaskCount: getOverdueTaskCount,
 
   sync: async (
     _ops: QueueOp[],

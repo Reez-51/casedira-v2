@@ -43,7 +43,7 @@ function NavItem({ route, badge }: { route: NavRoute; badge?: number }) {
 }
 
 export default function Sidebar() {
-  const { lateActions } = useApp()
+  const { overdueTasks } = useApp()
   const can = useCan()
 
   // Only what this person may open. (Typing the URL of a hidden page still gets the "no access" page.)
@@ -75,7 +75,7 @@ export default function Sidebar() {
         <NavItem
           key={route.path}
           route={route}
-          badge={route.nav.overdueBadge ? lateActions.length : undefined}
+          badge={route.nav.overdueBadge ? overdueTasks : undefined}
         />
       ))}
 

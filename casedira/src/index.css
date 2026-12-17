@@ -22,6 +22,10 @@
   --color-primary-light: #81beda;
 
   --font-sans: "Instrument Sans", system-ui, sans-serif;
+  /* Every heading (see the heading block at the end of this file). The fallbacks keep a heading
+     readable while Manrope loads, or when there is no signal to load it at all. */
+  --font-heading: "Manrope", "Instrument Sans", system-ui, sans-serif;
+  /* The CASEDIRA wordmark only (Sidebar, public header): it is a logo, not a heading. */
   --font-display: "Bricolage Grotesque", Georgia, serif;
 
   /* Dashboard hero banner (white text on top: >= 4.5:1 across the whole gradient). */
@@ -137,14 +141,6 @@
     }
   }
 
-  h1,
-  h2,
-  h3 {
-    font-family: var(--font-display);
-    font-weight: 500;
-    letter-spacing: -0.01em;
-  }
-
   /* Tailwind v4 no longer gives buttons a pointer cursor. */
   button:not(:disabled),
   [role="button"]:not(:disabled) {
@@ -164,4 +160,47 @@
       animation: none !important;
     }
   }
+}
+
+/* ==========================================================================
+   Headings: Manrope everywhere (h1-h6, and anything marked role="heading").
+   Only the family, weight and letter spacing are set here; the SIZE, colour and spacing of a
+   heading stay with its own utilities.
+
+   This block is deliberately NOT inside a @layer. Tailwind's utilities live in a layer, and an
+   unlayered rule beats any layer, so a heading that also carries `font-semibold` or `tracking-tight`
+   still gets the weights below: no heading can be missed or drift. (A non-heading element that is
+   styled like one, such as a form `legend` used as a card title, takes `font-heading` instead.)
+
+     h1          700   the page title
+     h2          600   section headings
+     h3-h6       500   card and sub-headings
+   ========================================================================== */
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+[role="heading"] {
+  font-family: var(--font-heading);
+}
+h1 {
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+h2 {
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+h3 {
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+h4,
+h5,
+h6,
+[role="heading"] {
+  font-weight: 500;
+  letter-spacing: 0;
 }

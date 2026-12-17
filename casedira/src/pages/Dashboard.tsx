@@ -1,12 +1,15 @@
 
 import { useRef, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import Avatar from '../component/Avatar'
 import EmptyState from '../component/EmptyState'
 import Pagination from '../component/Pagination'
 import Pill from '../component/Pill'
 import { shownRange } from '../pagination'
+import { PATHS } from '../routes'
 import { useApp } from '../state/AppContext'
 import { MIN_SEARCH_LENGTH } from '../state/caseListParams'
+import { useCan } from '../state/useCan'
 import { useCaseDrawer } from '../state/useCaseDrawer'
 import { initials } from '../utils'
 
@@ -48,9 +51,9 @@ export default function Dashboard() {
     cat,
     setCat,
     q,
-    showToast,
   } = useApp()
 
+  const can = useCan()
   const { open } = useCaseDrawer()
   const caseloadRef = useRef<HTMLElement>(null)
 
@@ -98,13 +101,15 @@ export default function Dashboard() {
           </p>
         </div>
 
-        <button
-          type="button"
-          className="ml-auto rounded-[14px] border border-primary bg-primary px-5 py-3 font-semibold text-white hover:bg-primary-2"
-          onClick={() => showToast('Case creation is not connected yet.')}
-        >
-          New case
-        </button>
+        {/* Opening a case needs create_cases and view_all_cases (POST /cases): without both, there is no button. */}
+        {can({ all: ['create_cases', 'view_all_cases'] }) && (
+          <Link
+            to={PATHS.newCase}
+            className="ml-auto rounded-[14px] border border-primary bg-primary px-5 py-3 font-semibold text-white hover:bg-primary-2"
+          >
+            New case
+          </Link>
+        )}
       </div>
 
       <section className="grid grid-cols-2 gap-3 md:grid-cols-5">

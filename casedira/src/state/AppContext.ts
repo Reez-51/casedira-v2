@@ -1,6 +1,5 @@
 import { createContext, useContext } from 'react'
 import type {
-  Action,
   Case,
   CaseOverview,
   DashboardData,
@@ -29,8 +28,12 @@ export interface AppContextValue {
   /** Whole-caseload totals (not just this page); null until loaded. */
   overview: CaseOverview | null
   focusAreas: FocusArea[]
-  actions: Action[]
-  lateActions: Action[]
+  /** Open tasks assigned to the signed-in person whose due date is before today (`GET /tasks`). Drives the sidebar badge and the bell. */
+  overdueTasks: number
+  /** Read the signed-in person's own profile again (name, title, permissions), after something changed it. */
+  refreshUser: () => void
+  /** Ask the server for `overdueTasks` again: call it after changing a task's status or due date. */
+  refreshOverdue: () => void
   /** True only until the first page arrives. Later page changes use `fetching`. */
   loading: boolean
   /** True while any page is being fetched. The previous page stays in `cases` meanwhile. */

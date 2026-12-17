@@ -39,15 +39,21 @@ Never silently skip a requirement. Never mark an untested feature as complete. A
 |---|---|---|
 | 0 | Earlier work: brand colour, server-driven pagination, tsc/lint fixes, frontend routing, route reference doc | Done and verified (see the log) |
 | 1 | API foundation | **Done in code and unit-tested; live checks partial; two items need the project owner** (see below) |
-| 2 | Authentication | **Partly done, pulled forward by the owner:** `/accept-invite` (see "Invitation workflow" below). Not started: login/refresh/session rewiring, forgot-password, reset-password, logout flows |
-| 3 | Public portal | Not started |
-| 4 | Staff dashboard | Not started |
-| 5 | Submission management | Not started |
-| 6 | Case management | Not started |
-| 7 | Case work | Not started |
-| 8 | Staff management | **Partly done, pulled forward by the owner:** invite a paralegal, invite a supervisor, resend an invitation, list who has not activated. Not started: staff list/details, edit, suspend/reactivate, permissions, promote/demote, history |
-| 9 | Focus areas | Not started |
-| 10 | Final integration and testing | Not started |
+| 2 | Authentication | **Mostly done:** `/accept-invite`, `/forgot-password`, `/reset-password` built (2026-12-17). Not done: rewiring login/refresh/session onto the new `src/http` client and the Redux store (the app still runs on `AppProvider` + `src/api.ts`) |
+| 3 | Public portal | **Built, stand-in-verified (2026-12-17):** `/submit`, `/submit/status`, `/apply`, `/apply/status`. Needs the firm's privacy notice text and version, and a live Turnstile run (see `screen-audit.md`) |
+| 4 | Staff dashboard | **Partly done:** the Tasks view and the real overdue count (sidebar badge, bell), Settings, Intake links. The Dashboard itself is unchanged |
+| 5 | Submission management | **Built, stand-in-verified (2026-12-17):** `/submissions`, `/submissions/:id`, `/applications`, `/applications/:id` |
+| 6 | Case management | **Built, stand-in-verified (2026-12-17):** `/cases/new`, the case page, overview (edit, stage, assignments) |
+| 7 | Case work | **Built, stand-in-verified (2026-12-17):** timeline, notes, parties, documents, case tasks, `/tasks` |
+| 8 | Staff management | **Built, stand-in-verified (2026-12-17):** invite, resend, \"waiting to activate\" (earlier), plus `/staff`, `/staff/history`, `/staff/:id` (edit, suspend/reactivate, role, permissions, focus areas) |
+| 9 | Focus areas | **Built, stand-in-verified (2026-12-17):** `/focus-areas` (list, create, edit, retire, restore) |
+| 10 | Final integration and testing | Not started against the live server. A stand-in-server pass over every route is in `screen-audit.md` |
+
+## Screens build (2026-12-17): Sessions 2-9 as screens
+
+Requested by the owner after noticing missing screens. The audit, every screen, its endpoints and the
+verification are in [screen-audit.md](screen-audit.md). This is the screens only: the session list below keeps
+its other items (rewiring auth onto `src/http`, Redux adoption, offline write queue, the live run).
 
 ## Invitation workflow (pulled forward from Sessions 2 and 8)
 

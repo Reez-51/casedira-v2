@@ -61,7 +61,33 @@ describe('the route map', () => {
   })
 
   it('keeps the case list pages in CASE_LIST_PATHS (search jumps to the dashboard from anywhere else)', () => {
-    assert.deepEqual([...CASE_LIST_PATHS].sort(), [PATHS.home, PATHS.cases, PATHS.followUps].sort())
+    assert.deepEqual([...CASE_LIST_PATHS].sort(), [PATHS.home, PATHS.cases].sort())
+  })
+
+  it('sends a redirect route to a real staff page, and only redirect routes carry a target', () => {
+    const staff = new Set(STAFF_ROUTES.map((r) => r.path))
+    for (const route of [...PUBLIC_ROUTES, ...STAFF_ROUTES]) {
+      if (route.page === 'redirect') {
+        assert.ok(route.redirectTo && staff.has(route.redirectTo), `${route.path} redirects nowhere`)
+        assert.notEqual(route.redirectTo, route.path)
+      } else {
+        assert.equal(route.redirectTo, undefined, `${route.path} has a redirect target but is not a redirect`)
+      }
+    }
+  })
+
+  it('has no duplicate screens: a built page kind belongs to one route (the case list is shared on purpose)', () => {
+    const seen = new Map<string, string>()
+    for (const route of [...PUBLIC_ROUTES, ...STAFF_ROUTES]) {
+      if (route.page === 'placeholder' || route.page === 'redirect' || route.page === 'caseList') continue
+      assert.ok(!seen.has(route.page), `${route.path} and ${seen.get(route.page)} are both ${route.page}`)
+      seen.set(route.page, route.path)
+    }
+  })
+
+  it('puts the overdue badge on one sidebar item only', () => {
+    assert.equal(STAFF_ROUTES.filter((r) => r.nav?.overdueBadge).length, 1)
+    assert.equal(STAFF_ROUTES.find((r) => r.nav?.overdueBadge)?.path, PATHS.tasks)
   })
 
   it('has one index section and unique slugs for the case layout', () => {

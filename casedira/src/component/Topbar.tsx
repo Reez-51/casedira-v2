@@ -1,6 +1,7 @@
 
+import { Bell } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useDocumentEvent } from '../hooks/useDocumentEvent'
 import { CASE_LIST_PATHS, PATHS } from '../routes'
 import { useApp } from '../state/AppContext'
@@ -26,7 +27,7 @@ export default function Topbar() {
     setQ,
     online,
     user,
-    showToast,
+    overdueTasks,
   } = useApp()
 
   const navigate = useNavigate()
@@ -99,16 +100,26 @@ export default function Topbar() {
         </kbd>
       </label>
 
-      <button
-        type="button"
-        className="relative size-[46px] rounded-full bg-brand-soft text-lg text-brand"
-        aria-label="Notifications"
-        onClick={() =>
-          showToast('Follow-up notifications are not connected yet.')
+      {/* The bell is the overdue-task alert: the number is "my open tasks due before today" (GET /tasks). */}
+      <Link
+        to={PATHS.tasks}
+        className="relative grid size-[46px] place-items-center rounded-full bg-brand-soft text-brand"
+        aria-label={
+          overdueTasks > 0
+            ? `Tasks: ${overdueTasks} overdue`
+            : 'Tasks: none overdue'
         }
       >
-        ♪
-      </button>
+        <Bell aria-hidden="true" size={20} />
+        {overdueTasks > 0 && (
+          <span
+            aria-hidden="true"
+            className="absolute -top-1 -right-1 min-w-5 rounded-full bg-bad px-1.5 text-center text-xs font-semibold text-white"
+          >
+            {overdueTasks > 99 ? '99+' : overdueTasks}
+          </span>
+        )}
+      </Link>
 
       <div ref={userRef} className="relative">
         <button
@@ -142,6 +153,18 @@ export default function Topbar() {
               </p>
               <p className="mt-1 text-xs text-mute">{staffRole}</p>
             </div>
+
+            <button
+              type="button"
+              role="menuitem"
+              className="block w-full rounded-lg px-3 py-2.5 text-left text-ink hover:bg-soft"
+              onClick={() => {
+                setPopOpen(false)
+                navigate(PATHS.settings)
+              }}
+            >
+              Settings
+            </button>
 
             <button
               type="button"

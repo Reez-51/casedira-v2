@@ -10,7 +10,6 @@ import {
 
 import {
   api,
-  type Action,
   type Case,
   type CaseFilters,
   type CaseOverview,
@@ -60,7 +59,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [list, setList] = useState(NO_LIST)
   const [overview, setOverview] = useState<CaseOverview | null>(null)
   const [focusAreas, setFocusAreas] = useState<FocusArea[]>([])
-  const [actions] = useState<Action[]>([])
+  const [overdueTasks, setOverdueTasks] = useState(0)
+  const [overdueReload, setOverdueReload] = useState(0)
 
   /* ===== PAGE (lives in the URL) ===== */
 
@@ -244,6 +244,35 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setReloadKey((key) => key + 1)
   }, [])
 
+  // The overdue count is "my open tasks due before today" from GET /tasks. A failure keeps the
+  // last number (the badge is a hint, and field workers are offline a lot).
+  useEffect(() => {
+    if (!user) return
+
+    let cancelled = false
+
+    api.overdueTaskCount().then(
+      (count) => {
+        if (!cancelled) setOverdueTasks(count)
+      },
+      () => {},
+    )
+
+    return () => {
+      cancelled = true
+    }
+  }, [user, reloadKey, overdueReload])
+
+  const refreshOverdue = useCallback(() => setOverdueReload((n) => n + 1), [])
+
+  // After a person edits their OWN name or title, the top bar must show it. A failure keeps what is shown.
+  const refreshUser = useCallback(() => {
+    api.me().then(
+      (next) => setUser(next),
+      () => {},
+    )
+  }, [])
+
   /* ===== LOGIN ===== */
 
   const login = useCallback(
@@ -286,6 +315,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setList(NO_LIST)
       setSettledKey(null)
       setOverview(null)
+      setOverdueTasks(0)
       setFocusAreas([])
       setDrafts({})
       setCatValue('All')
@@ -393,11 +423,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   /* ===== DERIVED DATA ===== */
 
-  const lateActions = useMemo(
-    () => actions.filter((action) => action.late),
-    [actions],
-  )
-
   const dash = useMemo<DashboardData>(
     () =>
       overview
@@ -428,8 +453,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       pagination: list.pagination,
       overview,
       focusAreas,
-      actions,
-      lateActions,
+      overdueTasks,
+      refreshOverdue,
+      refreshUser,
       loading,
       fetching,
       refreshCases,
@@ -474,8 +500,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       list,
       overview,
       focusAreas,
-      actions,
-      lateActions,
+      overdueTasks,
+      refreshOverdue,
+      refreshUser,
       loading,
       fetching,
       refreshCases,

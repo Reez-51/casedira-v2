@@ -83,36 +83,36 @@ What a person may do is the `permissions` object of `GET /auth/me`. Only keys th
 | # | Path | Name | Audience | Needs | Status |
 |---|---|---|---|---|---|
 | 1 | `/login` | Sign in | public | — | working |
-| 2 | `/forgot-password` | Forgot password | public | — | placeholder |
-| 3 | `/reset-password` | Reset password | public | — | placeholder |
+| 2 | `/forgot-password` | Forgot password | public | — | built |
+| 3 | `/reset-password` | Reset password | public | — | built |
 | 4 | `/accept-invite` | Accept invitation | public | — | built (see [invitations.md](invitations.md)) |
-| 5 | `/submit` | Submit a case | public | — | placeholder |
-| 6 | `/submit/status` | Check on a submission | public | — | placeholder |
-| 7 | `/apply` | Apply to become a paralegal | public | — | placeholder |
-| 8 | `/apply/status` | Check on an application | public | — | placeholder |
+| 5 | `/submit` | Submit a case | public | — | built |
+| 6 | `/submit/status` | Check on a submission | public | — | built |
+| 7 | `/apply` | Apply to become a paralegal | public | — | built |
+| 8 | `/apply/status` | Check on an application | public | — | built |
 | 9 | `/` | Dashboard | staff | any staff | working |
 | 10 | `/cases` | Cases | staff | any staff | working |
-| 11 | `/cases/new` | New case | staff | `create_cases + view_all_cases` | placeholder |
-| 12 | `/cases/:caseId` | Case: Overview | staff | any staff (server: "anyone who may see the case") | placeholder |
-| 13 | `/cases/:caseId/timeline` | Case: Timeline | staff | any staff (server: "anyone who may see the case") | placeholder |
-| 14 | `/cases/:caseId/notes` | Case: Notes | staff | any staff (server: "anyone who may see the case") | placeholder |
-| 15 | `/cases/:caseId/parties` | Case: Parties | staff | any staff (server: "anyone who may see the case") | placeholder |
-| 16 | `/cases/:caseId/documents` | Case: Documents | staff | any staff (server: "anyone who may see the case") | placeholder |
-| 17 | `/cases/:caseId/tasks` | Case: Tasks | staff | any staff (server: "anyone who may see the case") | placeholder |
+| 11 | `/cases/new` | New case | staff | `create_cases + view_all_cases` | built |
+| 12 | `/cases/:caseId` | Case: Overview | staff | any staff (server: "anyone who may see the case") | built |
+| 13 | `/cases/:caseId/timeline` | Case: Timeline | staff | any staff (server: "anyone who may see the case") | built |
+| 14 | `/cases/:caseId/notes` | Case: Notes | staff | any staff (server: "anyone who may see the case") | built |
+| 15 | `/cases/:caseId/parties` | Case: Parties | staff | any staff (server: "anyone who may see the case") | built |
+| 16 | `/cases/:caseId/documents` | Case: Documents | staff | any staff (server: "anyone who may see the case") | built |
+| 17 | `/cases/:caseId/tasks` | Case: Tasks | staff | any staff (server: "anyone who may see the case") | built |
 | 18 | `/follow-ups` | Follow-ups | staff | any staff | working · not in docs |
-| 19 | `/tasks` | Tasks | staff | any staff | placeholder |
-| 20 | `/submissions` | Submissions | staff | `view_case_submissions or manage_case_submissions` | placeholder |
-| 21 | `/submissions/:submissionId` | Submission | staff | `view_case_submissions or manage_case_submissions` | placeholder |
-| 22 | `/applications` | Applications | staff | `view_paralegal_applications or manage_paralegal_applications` | placeholder |
-| 23 | `/applications/:applicationId` | Application | staff | `view_paralegal_applications or manage_paralegal_applications` | placeholder |
-| 24 | `/staff` | Staff | staff | `view_staff` | placeholder |
-| 25 | `/staff/history` | Staff history | staff | `view_staff` | placeholder |
+| 19 | `/tasks` | Tasks | staff | any staff | built |
+| 20 | `/submissions` | Submissions | staff | `view_case_submissions or manage_case_submissions` | built |
+| 21 | `/submissions/:submissionId` | Submission | staff | `view_case_submissions or manage_case_submissions` | built |
+| 22 | `/applications` | Applications | staff | `view_paralegal_applications or manage_paralegal_applications` | built |
+| 23 | `/applications/:applicationId` | Application | staff | `view_paralegal_applications or manage_paralegal_applications` | built |
+| 24 | `/staff` | Staff | staff | `view_staff` | built |
+| 25 | `/staff/history` | Staff history | staff | `view_staff` | built |
 | 26 | `/staff/invite` | Invite staff | staff | `onboard_paralegals or manage_supervisors` | built (see [invitations.md](invitations.md)) |
-| 27 | `/staff/:staffId` | Staff member | staff | `view_staff` or own id | placeholder |
-| 28 | `/focus-areas` | Focus areas | staff | any staff | placeholder |
+| 27 | `/staff/:staffId` | Staff member | staff | `view_staff` or own id | built |
+| 28 | `/focus-areas` | Focus areas | staff | any staff | built |
 | 29 | `/community-members` | Community members | staff | any staff | placeholder · not in docs |
-| 30 | `/intake-links` | Intake links | staff | any staff | placeholder · not in docs |
-| 31 | `/settings` | Settings | staff | any staff | placeholder · not in docs |
+| 30 | `/intake-links` | Intake links | staff | any staff | built (no endpoint of its own) |
+| 31 | `/settings` | Settings | staff | any staff | built (no endpoint of its own) |
 | 32 | `/faq` | FAQ | staff | any staff | placeholder · not in docs |
 | 33 | `/help` | Contact us / Help | staff | any staff | placeholder · not in docs |
 | 34 | `/logout` | Log out | staff | any staff | working |
@@ -315,7 +315,7 @@ Send `{}`: no fields (the API wants a JSON body on every POST).
 |---|---|
 | Audience | **Public**: no login |
 | Frame | AuthLayout (centred white card, like the sign-in form) |
-| Status | Placeholder. Not built yet. |
+| Status | **Built** (2026-12-17). Browser-checked against a stand-in server that serves the OpenAPI document's own examples and checks every request against it; not yet run against the live server. See `docs/screen-audit.md`. |
 | Path | This app's own name for the documented workflow |
 | Purpose | Ask for a password-reset link by email. |
 
@@ -365,7 +365,7 @@ Send `{}`: no fields (the API wants a JSON body on every POST).
 |---|---|
 | Audience | **Public**: no login |
 | Frame | AuthLayout (centred white card, like the sign-in form) |
-| Status | Placeholder. The one-time `#token` is read and cleared from the address bar; the form is not built. |
+| Status | **Built** (2026-12-17). Browser-checked against a stand-in server that serves the OpenAPI document's own examples and checks every request against it; not yet run against the live server. See `docs/screen-audit.md`. |
 | Link | Named by the backend: the link in its email, `/reset-password#token=…` |
 | Purpose | Choose a new password with the link from your email. |
 
@@ -466,7 +466,7 @@ Send `{}`: no fields (the API wants a JSON body on every POST).
 |---|---|
 | Audience | **Public**: no login |
 | Frame | PublicLayout (wide page with a "Staff sign in" link) |
-| Status | Placeholder. Not built yet. |
+| Status | **Built** (2026-12-17). Browser-checked against a stand-in server that serves the OpenAPI document's own examples and checks every request against it; not yet run against the live server. See `docs/screen-audit.md`. |
 | Path | This app's own name for the documented workflow |
 | Purpose | The open case-submission form. No login is needed. |
 
@@ -668,7 +668,7 @@ Send `{}`: no fields (the API wants a JSON body on every POST).
 |---|---|
 | Audience | **Public**: no login |
 | Frame | PublicLayout (wide page with a "Staff sign in" link) |
-| Status | Placeholder. Not built yet. |
+| Status | **Built** (2026-12-17). Browser-checked against a stand-in server that serves the OpenAPI document's own examples and checks every request against it; not yet run against the live server. See `docs/screen-audit.md`. |
 | Path | This app's own name for the documented workflow |
 | Purpose | Check how a submission is going, with its reference and access code. |
 
@@ -721,7 +721,7 @@ Send `{}`: no fields (the API wants a JSON body on every POST).
 |---|---|
 | Audience | **Public**: no login |
 | Frame | PublicLayout (wide page with a "Staff sign in" link) |
-| Status | Placeholder. Not built yet. |
+| Status | **Built** (2026-12-17). Browser-checked against a stand-in server that serves the OpenAPI document's own examples and checks every request against it; not yet run against the live server. See `docs/screen-audit.md`. |
 | Path | This app's own name for the documented workflow |
 | Purpose | The open application form for people who want to become paralegals. |
 
@@ -898,7 +898,7 @@ Send `{}`: no fields (the API wants a JSON body on every POST).
 |---|---|
 | Audience | **Public**: no login |
 | Frame | PublicLayout (wide page with a "Staff sign in" link) |
-| Status | Placeholder. Not built yet. |
+| Status | **Built** (2026-12-17). Browser-checked against a stand-in server that serves the OpenAPI document's own examples and checks every request against it; not yet run against the live server. See `docs/screen-audit.md`. |
 | Path | This app's own name for the documented workflow |
 | Purpose | Check on, or withdraw, an application with its reference and access code. |
 
@@ -1154,7 +1154,7 @@ Everything here is inside `RequireAuth` (sign-in) and `Layout` (sidebar + top ba
 | Frame | Layout (sidebar + top bar) |
 | Access | needs `create_cases + view_all_cases` |
 | Sidebar | no |
-| Status | Placeholder. Not built yet. |
+| Status | **Built** (2026-12-17). Browser-checked against a stand-in server that serves the OpenAPI document's own examples and checks every request against it; not yet run against the live server. See `docs/screen-audit.md`. |
 | Purpose | Open a case directly, for a walk-in client. |
 
 **Shows**
@@ -1336,7 +1336,7 @@ One layout (`CaseLayout`: heading and a tab per section) with the sections below
 | Frame | Layout > CaseLayout (tabs) |
 | Access | any signed-in staff member (the server decides which rows they see) |
 | Sidebar | no |
-| Status | Placeholder. Not built yet. |
+| Status | **Built** (2026-12-17). Browser-checked against a stand-in server that serves the OpenAPI document's own examples and checks every request against it; not yet run against the live server. See `docs/screen-audit.md`. |
 | Purpose | The case in full: the client, the incident, who is assigned. |
 
 **Shows**
@@ -1742,7 +1742,7 @@ One layout (`CaseLayout`: heading and a tab per section) with the sections below
 | Frame | Layout > CaseLayout (tabs) |
 | Access | any signed-in staff member (the server decides which rows they see) |
 | Sidebar | no |
-| Status | Placeholder. Not built yet. |
+| Status | **Built** (2026-12-17). Browser-checked against a stand-in server that serves the OpenAPI document's own examples and checks every request against it; not yet run against the live server. See `docs/screen-audit.md`. |
 | Purpose | Notes and everything that happened, newest first. |
 
 **Shows**
@@ -1827,7 +1827,7 @@ One layout (`CaseLayout`: heading and a tab per section) with the sections below
 | Frame | Layout > CaseLayout (tabs) |
 | Access | any signed-in staff member (the server decides which rows they see) |
 | Sidebar | no |
-| Status | Placeholder. Not built yet. |
+| Status | **Built** (2026-12-17). Browser-checked against a stand-in server that serves the OpenAPI document's own examples and checks every request against it; not yet run against the live server. See `docs/screen-audit.md`. |
 | Purpose | The notes of the case. |
 
 **Shows**
@@ -1949,7 +1949,7 @@ One layout (`CaseLayout`: heading and a tab per section) with the sections below
 | Frame | Layout > CaseLayout (tabs) |
 | Access | any signed-in staff member (the server decides which rows they see) |
 | Sidebar | no |
-| Status | Placeholder. Not built yet. |
+| Status | **Built** (2026-12-17). Browser-checked against a stand-in server that serves the OpenAPI document's own examples and checks every request against it; not yet run against the live server. See `docs/screen-audit.md`. |
 | Purpose | The other people in the matter: the opposing party, witnesses and counsel. |
 
 **Shows**
@@ -2146,7 +2146,7 @@ One layout (`CaseLayout`: heading and a tab per section) with the sections below
 | Frame | Layout > CaseLayout (tabs) |
 | Access | any signed-in staff member (the server decides which rows they see) |
 | Sidebar | no |
-| Status | Placeholder. Not built yet. |
+| Status | **Built** (2026-12-17). Browser-checked against a stand-in server that serves the OpenAPI document's own examples and checks every request against it; not yet run against the live server. See `docs/screen-audit.md`. |
 | Purpose | The documents of the case. |
 
 **Shows**
@@ -2476,7 +2476,7 @@ One layout (`CaseLayout`: heading and a tab per section) with the sections below
 | Frame | Layout > CaseLayout (tabs) |
 | Access | any signed-in staff member (the server decides which rows they see) |
 | Sidebar | no |
-| Status | Placeholder. Not built yet. |
+| Status | **Built** (2026-12-17). Browser-checked against a stand-in server that serves the OpenAPI document's own examples and checks every request against it; not yet run against the live server. See `docs/screen-audit.md`. |
 | Purpose | The tasks and deadlines of the case. |
 
 **Shows**
@@ -2713,9 +2713,9 @@ One layout (`CaseLayout`: heading and a tab per section) with the sections below
 | Audience | **Staff**: signed in (`RequireAuth`) |
 | Frame | Layout (sidebar + top bar) |
 | Access | any signed-in staff member (the server decides which rows they see) |
-| Sidebar | yes |
-| Status | Working (the existing case list) |
-| Documentation | **Not in the backend documentation.** The backend's equivalent is `/tasks` (`GET /tasks`). Today this shows the case list, as it did before. |
+| Sidebar | no (the sidebar item is now "Tasks", `/tasks`) |
+| Status | **Redirects to `/tasks`** (2026-12-17). It was a duplicate of the case list. |
+| Documentation | **Not in the backend documentation.** The backend's equivalent is `/tasks` (`GET /tasks`). The old path is kept only so existing links and bookmarks still land somewhere useful. |
 
 ### 19. `/tasks` — Tasks
 
@@ -2725,7 +2725,7 @@ One layout (`CaseLayout`: heading and a tab per section) with the sections below
 | Frame | Layout (sidebar + top bar) |
 | Access | any signed-in staff member (the server decides which rows they see) |
 | Sidebar | no |
-| Status | Placeholder. Not built yet. |
+| Status | **Built** (2026-12-17). Browser-checked against a stand-in server that serves the OpenAPI document's own examples and checks every request against it; not yet run against the live server. See `docs/screen-audit.md`. |
 | Purpose | Tasks and deadlines across the cases you may see: "my tasks" and a calendar. |
 
 **Shows**
@@ -2822,7 +2822,7 @@ One layout (`CaseLayout`: heading and a tab per section) with the sections below
 | Frame | Layout (sidebar + top bar) |
 | Access | needs `view_case_submissions or manage_case_submissions` |
 | Sidebar | yes, only to those with access |
-| Status | Placeholder. Not built yet. |
+| Status | **Built** (2026-12-17). Browser-checked against a stand-in server that serves the OpenAPI document's own examples and checks every request against it; not yet run against the live server. See `docs/screen-audit.md`. |
 | Purpose | The inbox of case submissions: triage by stage, conflict check and notes. |
 
 **Shows**
@@ -2917,7 +2917,7 @@ One layout (`CaseLayout`: heading and a tab per section) with the sections below
 | Frame | Layout (sidebar + top bar) |
 | Access | needs `view_case_submissions or manage_case_submissions` |
 | Sidebar | no |
-| Status | Placeholder. Not built yet. |
+| Status | **Built** (2026-12-17). Browser-checked against a stand-in server that serves the OpenAPI document's own examples and checks every request against it; not yet run against the live server. See `docs/screen-audit.md`. |
 | Purpose | One submission in full, with its files and history. |
 
 **Shows**
@@ -3317,7 +3317,7 @@ One layout (`CaseLayout`: heading and a tab per section) with the sections below
 | Frame | Layout (sidebar + top bar) |
 | Access | needs `view_paralegal_applications or manage_paralegal_applications` |
 | Sidebar | yes, only to those with access |
-| Status | Placeholder. Not built yet. |
+| Status | **Built** (2026-12-17). Browser-checked against a stand-in server that serves the OpenAPI document's own examples and checks every request against it; not yet run against the live server. See `docs/screen-audit.md`. |
 | Purpose | Paralegal applications: stages, notes and files. |
 
 **Shows**
@@ -3398,7 +3398,7 @@ One layout (`CaseLayout`: heading and a tab per section) with the sections below
 | Frame | Layout (sidebar + top bar) |
 | Access | needs `view_paralegal_applications or manage_paralegal_applications` |
 | Sidebar | no |
-| Status | Placeholder. Not built yet. |
+| Status | **Built** (2026-12-17). Browser-checked against a stand-in server that serves the OpenAPI document's own examples and checks every request against it; not yet run against the live server. See `docs/screen-audit.md`. |
 | Purpose | One application in full, with its referees, files and history. |
 
 **Shows**
@@ -3726,7 +3726,7 @@ One layout (`CaseLayout`: heading and a tab per section) with the sections below
 | Frame | Layout (sidebar + top bar) |
 | Access | needs `view_staff` |
 | Sidebar | yes, only to those with access |
-| Status | Placeholder. Not built yet. |
+| Status | **Built** (2026-12-17). Browser-checked against a stand-in server that serves the OpenAPI document's own examples and checks every request against it; not yet run against the live server. See `docs/screen-audit.md`. |
 | Purpose | The team: supervisors and paralegals. |
 
 **Shows**
@@ -3818,7 +3818,7 @@ One layout (`CaseLayout`: heading and a tab per section) with the sections below
 | Frame | Layout (sidebar + top bar) |
 | Access | needs `view_staff` |
 | Sidebar | no |
-| Status | Placeholder. Not built yet. |
+| Status | **Built** (2026-12-17). Browser-checked against a stand-in server that serves the OpenAPI document's own examples and checks every request against it; not yet run against the live server. See `docs/screen-audit.md`. |
 | Purpose | Who changed whom: the audit trail of the team. |
 
 **Shows**
@@ -4050,7 +4050,7 @@ One layout (`CaseLayout`: heading and a tab per section) with the sections below
 | Frame | Layout (sidebar + top bar) |
 | Access | needs `view_staff` — or your own id in `:staffId` |
 | Sidebar | no |
-| Status | Placeholder. Not built yet. |
+| Status | **Built** (2026-12-17). Browser-checked against a stand-in server that serves the OpenAPI document's own examples and checks every request against it; not yet run against the live server. See `docs/screen-audit.md`. |
 | Purpose | One person: their details, status, permissions and focus areas. |
 
 **Shows**
@@ -4532,7 +4532,7 @@ One layout (`CaseLayout`: heading and a tab per section) with the sections below
 | Frame | Layout (sidebar + top bar) |
 | Access | any signed-in staff member (the server decides which rows they see) |
 | Sidebar | yes |
-| Status | Placeholder. Not built yet. |
+| Status | **Built** (2026-12-17). Browser-checked against a stand-in server that serves the OpenAPI document's own examples and checks every request against it; not yet run against the live server. See `docs/screen-audit.md`. |
 | Purpose | The categories cases belong to. |
 
 **Shows**
@@ -4656,7 +4656,7 @@ One layout (`CaseLayout`: heading and a tab per section) with the sections below
 | Frame | Layout (sidebar + top bar) |
 | Access | any signed-in staff member (the server decides which rows they see) |
 | Sidebar | yes |
-| Status | Placeholder. Not built yet. |
+| Status | **Built** (2026-12-17). Browser-checked against a stand-in server that serves the OpenAPI document's own examples and checks every request against it; not yet run against the live server. See `docs/screen-audit.md`. |
 | Documentation | **Not in the backend documentation.**  |
 
 ### 31. `/settings` — Settings
@@ -4667,7 +4667,7 @@ One layout (`CaseLayout`: heading and a tab per section) with the sections below
 | Frame | Layout (sidebar + top bar) |
 | Access | any signed-in staff member (the server decides which rows they see) |
 | Sidebar | yes |
-| Status | Placeholder. Not built yet. |
+| Status | **Built** (2026-12-17). Browser-checked against a stand-in server that serves the OpenAPI document's own examples and checks every request against it; not yet run against the live server. See `docs/screen-audit.md`. |
 | Documentation | **Not in the backend documentation.**  |
 
 ### 32. `/faq` — FAQ

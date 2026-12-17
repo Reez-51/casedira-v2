@@ -1,7 +1,9 @@
 
 import { useEffect, useState, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { api, type CaseDetail } from '../api'
 import { useDocumentEvent } from '../hooks/useDocumentEvent'
+import { ID_PATTERN, caseUrl } from '../routes'
 import { useCaseDrawer } from '../state/useCaseDrawer'
 import Button from './Button'
 import Pill from './Pill'
@@ -199,6 +201,16 @@ export default function CaseDrawer() {
                 <Pill tone="b">Safety concern</Pill>
               )}
             </div>
+
+            {/* The drawer is a summary; the whole case (edit, notes, parties, documents, tasks) is its own page. */}
+            {ID_PATTERN.test(c.id) && (
+              <Link
+                to={caseUrl(c.id)}
+                className="mt-4 inline-block rounded-[10px] border border-primary bg-primary px-3.5 py-2 text-sm font-semibold text-white hover:bg-primary-2"
+              >
+                Open full case
+              </Link>
+            )}
           </div>
 
           <h3 className="mt-5 text-[17px] font-semibold">

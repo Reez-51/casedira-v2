@@ -1,4 +1,5 @@
-import { Route, Routes } from 'react-router-dom'
+import type { ComponentType } from 'react'
+import { Navigate, Route, Routes } from 'react-router-dom'
 
 import AuthLayout from './component/AuthLayout'
 import CaseLayout from './component/CaseLayout'
@@ -6,18 +7,43 @@ import Layout from './component/Layout'
 import PublicLayout from './component/PublicLayout'
 import { RequireAccess, RequireAuth, SessionSplash } from './component/RouteGuards'
 import AcceptInvitePage from './pages/AcceptInvitePage'
-import { AuthPlaceholder, EmailLinkPage } from './pages/AuthPages'
+import { AuthPlaceholder } from './pages/AuthPages'
+import ForgotPasswordPage from './pages/auth/ForgotPasswordPage'
+import ResetPasswordPage from './pages/auth/ResetPasswordPage'
+import CaseDocumentsPage from './pages/cases/CaseDocumentsPage'
+import CaseNotesPage from './pages/cases/CaseNotesPage'
+import CaseOverviewPage from './pages/cases/CaseOverviewPage'
+import CasePartiesPage from './pages/cases/CasePartiesPage'
+import CaseTasksPage from './pages/cases/CaseTasksPage'
+import CaseTimelinePage from './pages/cases/CaseTimelinePage'
+import NewCasePage from './pages/cases/NewCasePage'
 import Dashboard from './pages/Dashboard'
 import InviteStaffPage from './pages/InviteStaffPage'
 import LoginPage from './pages/LoginPage'
 import NotFound from './pages/NotFound'
 import Placeholder from './pages/Placeholder'
+import ApplicationStatusPage from './pages/public/ApplicationStatusPage'
+import ApplyPage from './pages/public/ApplyPage'
+import SubmissionStatusPage from './pages/public/SubmissionStatusPage'
+import SubmitCasePage from './pages/public/SubmitCasePage'
 import SignOutPage from './pages/SignOutPage'
+import ApplicationPage from './pages/staff/applications/ApplicationPage'
+import ApplicationsPage from './pages/staff/applications/ApplicationsPage'
+import FocusAreasPage from './pages/staff/FocusAreasPage'
+import IntakeLinksPage from './pages/staff/IntakeLinksPage'
+import SettingsPage from './pages/staff/SettingsPage'
+import SubmissionPage from './pages/staff/submissions/SubmissionPage'
+import SubmissionsPage from './pages/staff/submissions/SubmissionsPage'
+import TasksPage from './pages/staff/tasks/TasksPage'
+import StaffHistoryPage from './pages/staff/team/StaffHistoryPage'
+import StaffListPage from './pages/staff/team/StaffListPage'
+import StaffMemberPage from './pages/staff/team/StaffMemberPage'
 import {
   CASE_SECTIONS,
   PATHS,
   PUBLIC_ROUTES,
   STAFF_ROUTES,
+  type PageKind,
   type PublicRoute,
   type StaffRoute,
 } from './routes'
@@ -37,42 +63,70 @@ import { AppProvider } from './state/AppProvider'
 
 const NOT_BUILT = 'This screen is not built yet.'
 
+/** Public screens, by page kind. A kind that is not here (and is not the sign-in form) is a stand-in. */
+const PUBLIC_PAGES: Partial<Record<PageKind, ComponentType>> = {
+  acceptInvite: AcceptInvitePage,
+  forgotPassword: ForgotPasswordPage,
+  resetPassword: ResetPasswordPage,
+  submitCase: SubmitCasePage,
+  submissionStatus: SubmissionStatusPage,
+  applyForm: ApplyPage,
+  applicationStatus: ApplicationStatusPage,
+}
+
+/** Staff screens, by page kind. */
+const STAFF_PAGES: Partial<Record<PageKind, ComponentType>> = {
+  caseList: Dashboard,
+  signedOut: SignOutPage,
+  newCase: NewCasePage,
+  tasks: TasksPage,
+  submissions: SubmissionsPage,
+  submission: SubmissionPage,
+  applications: ApplicationsPage,
+  application: ApplicationPage,
+  staffList: StaffListPage,
+  staffHistory: StaffHistoryPage,
+  inviteStaff: InviteStaffPage,
+  staffMember: StaffMemberPage,
+  focusAreas: FocusAreasPage,
+  intakeLinks: IntakeLinksPage,
+  settings: SettingsPage,
+}
+
+/** The sections of /cases/:caseId, by `CASE_SECTIONS` slug (`''` is the overview). */
+const CASE_PAGES: Record<string, ComponentType> = {
+  '': CaseOverviewPage,
+  timeline: CaseTimelinePage,
+  notes: CaseNotesPage,
+  parties: CasePartiesPage,
+  documents: CaseDocumentsPage,
+  tasks: CaseTasksPage,
+}
+
 function publicPage(route: PublicRoute) {
-  switch (route.page) {
-    case 'login':
-      return <LoginPage />
-    case 'acceptInvite':
-      return <AcceptInvitePage />
-    case 'emailLink':
-      return <EmailLinkPage title={route.label} description={route.description} />
-    default:
-      return route.layout === 'auth' ? (
-        <AuthPlaceholder title={route.label} description={route.description} />
-      ) : (
-        // The public forms have no dashboard to go back to; the header links to staff sign-in.
-        <Placeholder title={route.label} back={null}>
-          {route.description} {NOT_BUILT}
-        </Placeholder>
-      )
-  }
+  if (route.page === 'login') return <LoginPage />
+  const Page = PUBLIC_PAGES[route.page]
+  if (Page) return <Page />
+  return route.layout === 'auth' ? (
+    <AuthPlaceholder title={route.label} description={route.description} />
+  ) : (
+    // The public forms have no dashboard to go back to; the header links to staff sign-in.
+    <Placeholder title={route.label} back={null}>
+      {route.description} {NOT_BUILT}
+    </Placeholder>
+  )
 }
 
 function staffPage(route: StaffRoute) {
-  switch (route.page) {
-    case 'caseList':
-      return <Dashboard />
-    case 'signedOut':
-      return <SignOutPage />
-    case 'inviteStaff':
-      return <InviteStaffPage />
-    default:
-      return (
-        <Placeholder title={route.label}>
-          {/* The pages that were already in the sidebar keep their original wording. */}
-          {route.description ? `${route.description} ${NOT_BUILT}` : undefined}
-        </Placeholder>
-      )
-  }
+  if (route.page === 'redirect' && route.redirectTo) return <Navigate to={route.redirectTo} replace />
+  const Page = STAFF_PAGES[route.page]
+  if (Page) return <Page />
+  // Pages with no endpoint in the documentation keep their original wording.
+  return (
+    <Placeholder title={route.label}>
+      {route.description ? `${route.description} ${NOT_BUILT}` : undefined}
+    </Placeholder>
+  )
 }
 
 /** An unknown URL. Whoever you are, you get a 404, framed the way the rest of your pages are. */
@@ -129,15 +183,11 @@ function AppRoutes() {
             }
           >
             {CASE_SECTIONS.map((section) => {
-              const page = (
-                <Placeholder title={section.label} back={{ to: PATHS.cases, label: 'Back to cases' }}>
-                  {section.description} {NOT_BUILT}
-                </Placeholder>
-              )
+              const Page = CASE_PAGES[section.slug]
               return section.slug ? (
-                <Route key={section.slug} path={section.slug} element={page} />
+                <Route key={section.slug} path={section.slug} element={<Page />} />
               ) : (
-                <Route key="overview" index element={page} />
+                <Route key="overview" index element={<Page />} />
               )
             })}
           </Route>
