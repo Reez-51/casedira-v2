@@ -41,7 +41,7 @@ Never silently skip a requirement. Never mark an untested feature as complete. A
 | 1 | API foundation | **Done in code and unit-tested; live checks partial; two items need the project owner** (see below) |
 | 2 | Authentication | **Mostly done:** `/accept-invite`, `/forgot-password`, `/reset-password` built (2026-12-17). Not done: rewiring login/refresh/session onto the new `src/http` client and the Redux store (the app still runs on `AppProvider` + `src/api.ts`) |
 | 3 | Public portal | **Built, stand-in-verified (2026-12-17):** `/submit`, `/submit/status`, `/apply`, `/apply/status`. Needs the firm's privacy notice text and version, and a live Turnstile run (see `screen-audit.md`) |
-| 4 | Staff dashboard | **Partly done:** the Tasks view and the real overdue count (sidebar badge, bell), Settings, Intake links. The Dashboard itself is unchanged |
+| 4 | Staff dashboard | **Partly done:** the Tasks view and the real overdue count (sidebar badge, bell), Settings, Intake links, and the AI Assistant card (priorities and counts from real data; the AI parts are built but not connected, see `ai-assistant.md`) |
 | 5 | Submission management | **Built, stand-in-verified (2026-12-17):** `/submissions`, `/submissions/:id`, `/applications`, `/applications/:id` |
 | 6 | Case management | **Built, stand-in-verified (2026-12-17):** `/cases/new`, the case page, overview (edit, stage, assignments) |
 | 7 | Case work | **Built, stand-in-verified (2026-12-17):** timeline, notes, parties, documents, case tasks, `/tasks` |
@@ -54,6 +54,10 @@ Never silently skip a requirement. Never mark an untested feature as complete. A
 Requested by the owner after noticing missing screens. The audit, every screen, its endpoints and the
 verification are in [screen-audit.md](screen-audit.md). This is the screens only: the session list below keeps
 its other items (rewiring auth onto `src/http`, Redux adoption, offline write queue, the live run).
+
+## AI Assistant card on the dashboard (2026-12-17)
+
+Requested by the owner as a stand-alone task. The card is built; **no AI service exists** (the OpenAPI document has no assistant, chat, summary or insight endpoint), so it is split: priorities and counts are worked out from the person's own cases and tasks by fixed rules (real data, labelled "not written by AI"), and insights, summaries and chat sit behind one interface (`src/ai/`) that is "not connected" until a backend exists. Write-up, the proposed contract and the data-protection decision for the owner: [ai-assistant.md](ai-assistant.md). Part of Session 4 (the Dashboard).
 
 ## Invitation workflow (pulled forward from Sessions 2 and 8)
 

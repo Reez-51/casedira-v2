@@ -1,6 +1,8 @@
 
 import { useRef, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { assistant } from '../ai/assistant'
+import AiAssistantCard from '../component/ai/AiAssistantCard'
 import Avatar from '../component/Avatar'
 import EmptyState from '../component/EmptyState'
 import Pagination from '../component/Pagination'
@@ -152,6 +154,8 @@ export default function Dashboard() {
             : 'No cases are currently available to your account. This may reflect your staff permissions or current case assignments.'}
         </p>
       </section>
+
+      <AiAssistantCard assistant={assistant} />
 
       {focusAreas.length > 0 && (
         <>

@@ -344,6 +344,7 @@ export interface CaseFilters {
 
 async function getCases(
   filters: CaseFilters = {},
+  signal?: AbortSignal,
 ): Promise<{
   cases: Case[]
   pagination: Pagination
@@ -351,7 +352,7 @@ async function getCases(
   const data = await get<{
     cases: BackendCase[]
     pagination: Pagination
-  }>('/cases', { query: filters })
+  }>('/cases', { query: filters, signal })
 
   return {
     cases: data.cases.map(mapCase),

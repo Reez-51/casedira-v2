@@ -4,6 +4,43 @@ Newest first. Plan and requirements: [implementation-plan.md](implementation-pla
 
 ---
 
+## AI Assistant card on the dashboard (2026-12-17)
+
+**Verdict: the card is built and verified in a real browser against a stand-in server generated from the OpenAPI document (0 contract violations). The priorities and counts are real data worked out by fixed rules, NOT AI. Insights, case summaries and chat are built but NOT CONNECTED: there is no AI service or endpoint, so the app shows "AI service not connected" and produces no AI text. The connected paths were exercised only against a throwaway stand-in assistant; they have never run against a real service. Nothing was run against the real server.** Write-up, proposed contract and the data-protection decision for the owner: [ai-assistant.md](ai-assistant.md).
+
+### Files created
+
+| File | Purpose |
+|---|---|
+| `casedira/src/caseSignals.ts` | the rules: what needs attention and why, next deadline, closed share, date windows (pure; "not AI") |
+| `casedira/src/ai/types.ts`, `unavailable.ts`, `assistant.ts`, `chat.ts` | the AI seam: the `AiAssistant` interface, the "not connected" implementation, the ONE place a service is plugged in, and the conversation rules (pure) |
+| `casedira/src/hooks/useCaseSignals.ts`, `useAiChat.ts` | the four read-only requests behind the card; the conversation state |
+| `casedira/src/component/ai/AiAssistantCard.tsx`, `AttentionList.tsx`, `Glance.tsx`, `AskAiDialog.tsx`, `AiMark.tsx` | the card, its two panels, the Ask AI modal, the icon / status pill / "AI-generated" tag |
+| `casedira/tests/caseSignals.test.ts`, `aiChat.test.ts` | 26 unit tests |
+| `casedira/docs/ai-assistant.md` | what is real and what is not, the proposal, privacy, verification |
+
+### Files modified
+
+`casedira/src/pages/Dashboard.tsx` (one line: the card, under the hero); `casedira/src/api.ts` (`casesPage` takes an optional abort signal); `CLAUDE.md`; this log; `implementation-plan.md`.
+
+### Endpoints used (all documented, all read-only)
+
+`GET /cases` twice (open, `sort=priority` and `sort=deadline`, `limit=20`) and `GET /tasks` twice (mine, open: late, and due today through +6; `limit=50`). No new endpoint, none invented. Independent of the case list's page, search and category.
+
+### Tests and results
+
+- `npm run lint` clean; `npm run build` passes; `npm test` **738/738** (712 before).
+- Browser, 76 checks: order and every reason sentence, the four requests' query strings, glance numbers, case opens from an alert, the not-connected panel (modal, Escape, focus returns, no input, no suggestions), deep links to `/tasks`, desktop/tablet/phone without sideways scroll, dark mode, Manrope, empty, forced 500 and Try again, offline, a no-permission persona, and (stand-in assistant only) Summarise, Insights, chat, retry, plain-text rendering, link filtering. Paging, searching and category changes do not refetch the card. Regression: all routes at 3 widths clean; navigation and permission probes pass (two lines failed only because my probe glued the sidebar badge digit onto "Tasks"; fixed in a copy and re-run).
+- Found while testing: a malformed server reply showed a raw JavaScript error sentence in the card; the card now says "The server sent something this screen could not read."
+
+### Outstanding
+
+- No AI service, so insights, summaries and chat show nothing real. The owner must decide whether case data may go to an AI provider at all (data protection), then a backend route must exist (a proposal is in `ai-assistant.md`).
+- The card adds 4 requests to each dashboard load (the page already makes about 8): if that matters on weak signal, a backend stats or attention endpoint would replace them.
+- A keyboard and screen-reader pass by a person; the real server (CORS) are not done.
+
+---
+
 ## Screens build: every missing screen (2026-12-17)
 
 **Verdict: all 22 missing screens built, 5 incomplete items fixed, 2 of 5 no-endpoint pages built from documented data; verified in a real browser against a stand-in server generated from the OpenAPI document (with contract checks); NOT run against the real server.** Full audit, per-screen endpoints and the list of what is unverified: [screen-audit.md](screen-audit.md).
