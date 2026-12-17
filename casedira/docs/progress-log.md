@@ -4,6 +4,111 @@ Newest first. Plan and requirements: [implementation-plan.md](implementation-pla
 
 ---
 
+## Invitation workflow: invite, accept, sign in (2026-12-16; pulled forward from Sessions 2 and 8)
+
+**Verdict: built and verified in a browser against a local model of the documented contract, and against the real server only for rejected input. The real chain (a delivered email, a real acceptance, the first real sign-in) is NOT tested, and cannot work from a browser until the API's CORS list allows the app's origin.** Write-up and manual test steps: [invitations.md](invitations.md).
+
+### Files created
+
+| File | Purpose |
+|---|---|
+| `casedira/src/pages/AcceptInvitePage.tsx` | `/accept-invite`: password form for the invited person |
+| `casedira/src/pages/InviteStaffPage.tsx` | `/staff/invite`: invite a paralegal or a supervisor |
+| `casedira/src/component/InvitationList.tsx` | "Waiting to activate" list and the Resend button |
+| `casedira/src/component/PasswordField.tsx` | password input with show/hide, and the rules checklist |
+| `casedira/src/services/invitations.ts`, `index.ts` | the calls to the backend for this workflow (first of the proposed `services/`) |
+| `casedira/src/forms/password.ts`, `invite.ts` | password rules, invite validation, token plausibility (pure) |
+| `casedira/tests/invite.test.ts`, `invitations.test.ts` | 46 unit tests |
+| `casedira/vercel.json` | single-page-app fallback, so an emailed deep link is not a host 404 |
+| `casedira/docs/invitations.md` | the workflow, the contract answers, the gaps, the manual test plan |
+
+### Files modified
+
+| File | Change |
+|---|---|
+| `casedira/src/routes.ts` | page kinds `acceptInvite`, `inviteStaff`; `/staff/invite` gets a sidebar item and its full `api` list; `activatedEmailFrom()` |
+| `casedira/src/App.tsx` | renders the two pages |
+| `casedira/src/pages/LoginPage.tsx` | **additive only**: after activation, a "your account is active" note, the email filled in, focus on the password. The form and the sign-in logic are unchanged |
+| `casedira/src/pages/AuthPages.tsx` | `CardPage` exported for reuse |
+| `casedira/src/state/useFragmentToken.ts` | a newer token in the `#fragment` replaces the held one (found by a test: see below) |
+| `casedira/src/component/Sidebar.tsx` | an item is not also "active" when another item owns the page (`Staff` vs `Invite staff`) |
+| `casedira/src/http/idempotency.ts` | the key keeper takes an optional fingerprint: same request, same key; edited request, new key |
+| `casedira/scripts/check-api.mjs` | two live checks of `POST /auth/accept-invite` (rejected input only) |
+| `casedira/docs/routes.md`, `implementation-plan.md`, `CLAUDE.md` | status and structure |
+
+### Routes
+
+Added: none (both paths were in the map). Changed from placeholder to built: `/accept-invite` (public), `/staff/invite` (`onboard_paralegals` or `manage_supervisors`; now in the sidebar for those who may open it).
+
+### API endpoints integrated
+
+`POST /staff/paralegals`, `POST /staff/supervisors`, `POST /staff/{id}/resend-invite`, `GET /staff` (`status=active`, paged; rows with `activated: false`), `POST /auth/accept-invite`; the existing `POST /auth/login`, `GET /auth/me`, `POST /auth/refresh`, `GET /focus-areas?active=true` (for the focus-area choices).
+
+### Invitation email workflow
+
+Entirely the backend's: it creates the account and the token, and emails `<frontend address>/accept-invite#token=…`. The frontend never creates or stores a token; it reads it once from the `#fragment`, removes it from the address bar and sends it once in the body of `POST /auth/accept-invite`. **Not documented, so not verified:** which frontend address the backend puts in the link, and how long a link lives.
+
+### Authentication behaviour after acceptance
+
+The API returns `200 { email, message }` and **no session**. So the person is sent to `/login` with the email filled in and a note, and signs in normally; the login answer carries their permissions. If a staff member is signed in in that browser, activating another account leaves their session alone and they are offered "Sign out and sign in".
+
+### Tests
+
+| Test | Result |
+|---|---|
+| `npm run lint` | clean |
+| `npm run build` | passes; the new Tailwind classes were confirmed present in the built CSS |
+| `npm test` | **182 / 182 pass** (135 before; +47) |
+| Browser, the whole workflow against a local stub that models the OpenAPI contract (one-time tokens, a mailbox, expiry, `Idempotency-Key` replay and 422, permission 403s, login only after activation) | **75 / 75** |
+| Same browser regression of what I touched: routing and login 132 / 132 (one fewer check than before: `/staff/invite` is no longer a placeholder, which had its own "refresh" check), pagination 40 / 40, case drawer all passed | pass |
+| `npm run check:api` against the **live** API | 10 passed, 1 failed (CORS for `http://localhost:5173`, as before), 2 skipped. New and passing: `POST /auth/accept-invite {}` is `400 VALIDATION_ERROR` on `token` and `new_password`; an unknown token is `400 INVALID_TOKEN` |
+| Screenshots of the pages on desktop and a 390 px phone | looked right (one flaw found and fixed: two sidebar items highlighted) |
+
+The 14 tests you listed:
+
+| # | Test | Result |
+|---|---|---|
+| 1 | Supervisor invites a paralegal | passed (stub) |
+| 2 | Supervisor invites a supervisor | passed (stub) |
+| 3 | Invitation created | passed (stub) |
+| 4 | Email delivered in the configured environment | **not tested** (needs the real backend and a mailbox); the stub only records the email it would send |
+| 5 | Link opens CaseDira | passed (stub, in a browser with no staff session) |
+| 6 | Acceptance page loads | passed |
+| 7 | Valid password submitted | passed |
+| 8 | Backend accepts | passed (stub); live: only rejection paths |
+| 9 | User can log in | passed (stub) |
+| 10 | Correct staff information and permissions | passed (stub); a paralegal gets no invite access; the real permissions are the server's |
+| 11 | Expired invitation rejected | passed (stub); the real expiry is undocumented and **not tested** |
+| 12 | Invalid invitation rejected | passed (stub **and live**: unknown token gives `400 INVALID_TOKEN`) |
+| 13 | Used invitation rejected | passed (stub); live **not tested** |
+| 14 | Resend works | passed (stub), including the already-activated `409` |
+
+Also passed in the browser (stub): a weak password and a mismatched confirmation are stopped without a request; a password only the server refuses shows the server's text; `429` keeps the form; a triple click on Send sends one request and one email; a double submit on Accept sends one request; an existing email shows a clear message; an undelivered email shows a Resend button; an onboarder without `view_staff`/`manage_paralegal_focus` sees the reduced form; a plain paralegal gets the no-access page; the token and the passwords never appeared in any requested URL or console line.
+
+### Found and fixed while testing
+
+1. **A re-sent link pasted into the same tab was ignored.** Changing only the `#fragment` is not a page load, so the page kept the old token and the "invalid" state. `useFragmentToken` now takes a newer token, and the rejection is remembered per token.
+2. After a resend answered `409`, the row vanished together with its explanation. The explanation now stays as a notice.
+3. Two sidebar items were highlighted on `/staff/invite`.
+4. A lint error in my own new test (a number literal that loses precision).
+
+### Outstanding issues
+
+1. **CORS (owner, on Railway):** until the production origin (and `http://localhost:5173` for development) is allowed, no browser can reach the API, so the invitation pages cannot work against the real server.
+2. **The link address (owner, on Railway):** confirm the backend's frontend-URL setting points at the deployed app, not `localhost` or the documentation's `https://app.example.com`. Not visible from here.
+3. **Real end-to-end test** with a supervisor account and a mailbox you control: steps in invitations.md section 6. Not done: no real invitation was sent.
+4. **Undocumented:** the token lifetime; whether a rejected password consumes the token (the page assumes not); whether a resend cancels the older link.
+5. **`vercel.json` is untested on Vercel** (Root Directory must be `casedira`).
+6. Test accounts created by real invitations cannot be deleted through the API (only suspended).
+7. The two screens are checked in a browser by a throwaway probe that is not committed, so only the pure modules have regression tests.
+8. Still open from before: the Vercel log, the login-pages pagination question, `package-lock.json` at the repository root.
+
+### Is it complete?
+
+The workflow is **built end to end and every step is connected to the real API paths**, but I cannot call it complete: the steps that depend on the real server (delivery, a real acceptance, the first real sign-in, expiry) are untested, and one of them is currently blocked by the server's CORS list. Everything I could run without sending real invitations passed.
+
+---
+
 ## Session 1: API foundation (2026-12-16)
 
 **Verdict: complete in code and unit-tested; live verification is partial; two items need the project owner.** Details below. Nothing here is claimed as tested unless the "Tests" table says so.

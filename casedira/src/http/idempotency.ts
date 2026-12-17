@@ -65,16 +65,28 @@ export function newIdempotencyKey(): string {
  *
  * `current()` returns the same key until `done()`: so a double click, a retry after a timeout, or a
  * resubmit after fixing a validation error all reuse it (the server only remembers successes).
+ *
+ * "A key stands for ONE request": the same key with a different body is `422 IDEMPOTENCY_KEY_REUSED`.
+ * That bites when an answer was lost (the server may have done the work) and the person then edits
+ * the form before retrying. Pass `current(fingerprint)`, any string that is the same exactly when the
+ * request is the same (e.g. its JSON), and an edited form gets a fresh key while an unchanged one
+ * keeps its key. Pass a fingerprint every time, or never.
  */
 export function createIdempotencyKeeper(makeKey: () => string = newIdempotencyKey) {
   let key: string | null = null
+  let keyFingerprint: string | undefined
   return {
-    current(): string {
-      key ??= makeKey()
+    current(fingerprint?: string): string {
+      if (key !== null && fingerprint !== keyFingerprint) key = null
+      if (key === null) {
+        key = makeKey()
+        keyFingerprint = fingerprint
+      }
       return key
     },
     done(): void {
       key = null
+      keyFingerprint = undefined
     },
   }
 }

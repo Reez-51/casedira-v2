@@ -39,19 +39,36 @@ Never silently skip a requirement. Never mark an untested feature as complete. A
 |---|---|---|
 | 0 | Earlier work: brand colour, server-driven pagination, tsc/lint fixes, frontend routing, route reference doc | Done and verified (see the log) |
 | 1 | API foundation | **Done in code and unit-tested; live checks partial; two items need the project owner** (see below) |
-| 2 | Authentication | Not started |
+| 2 | Authentication | **Partly done, pulled forward by the owner:** `/accept-invite` (see "Invitation workflow" below). Not started: login/refresh/session rewiring, forgot-password, reset-password, logout flows |
 | 3 | Public portal | Not started |
 | 4 | Staff dashboard | Not started |
 | 5 | Submission management | Not started |
 | 6 | Case management | Not started |
 | 7 | Case work | Not started |
-| 8 | Staff management | Not started |
+| 8 | Staff management | **Partly done, pulled forward by the owner:** invite a paralegal, invite a supervisor, resend an invitation, list who has not activated. Not started: staff list/details, edit, suspend/reactivate, permissions, promote/demote, history |
 | 9 | Focus areas | Not started |
 | 10 | Final integration and testing | Not started |
 
+## Invitation workflow (pulled forward from Sessions 2 and 8)
+
+Requested by the owner as a stand-alone task: the complete chain from sending an invitation to accepting it and signing in. Full write-up, contract and manual test steps: [invitations.md](invitations.md).
+
+| Requirement | Status |
+|---|---|
+| Study the documentation (create, token, link, fields, expiry, validation, response) | Done; answers in invitations.md section 1. Documented gaps: link base URL, token lifetime, no "check link" endpoint |
+| Invite a paralegal / a supervisor (forms from the real schemas, success and error messages, status, no duplicates, resend, permissions) | Built: `/staff/invite`. Verified against a local stub and unit tests; **not against the real backend** |
+| Invitation email and link | The backend's. Nothing built in the frontend (by design). **Unverified**: the link's base URL, delivery |
+| `/accept-invite` page (token from the fragment, invalid/expired message, password + confirm, rules, show/hide, loading, no double submit) | Built. Same verification. "Validate before accepting": the API has no such endpoint |
+| `POST /auth/accept-invite` and every error case | Built. Live: `{}` and an unknown token checked against the real server (400s as documented); a real acceptance **not tested** |
+| After acceptance | The API does not sign anyone in, so: redirect to `/login`, email filled in, success note |
+| Routing and security | `/accept-invite` public; signed-in staff handled; the server validates tokens and permissions |
+| The 14 tests | 1-3, 5-14 against the stub: passed. 4 (a delivered email) and everything "live": **not tested** (needs a supervisor account, a mailbox, and the CORS origin allowed) |
+
+Decision taken while doing it: the `services/` and `forms/` folders of the architecture proposal below were created (for this feature only). The rest of the proposal is still awaiting approval.
+
 ## Architecture proposal (awaiting the project owner's approval)
 
-Written in response to the architecture brief. Zero new dependencies. The existing project is adapted, not rebuilt. See the section "Proposed structure" below once approved; until then Sessions 2 to 10 do not start.
+Written in response to the architecture brief. Zero new dependencies. The existing project is adapted, not rebuilt. See the section "Proposed structure" below once approved; until then Sessions 2 to 10 do not start. (`services/` and `forms/` already exist for the invitation workflow; nothing else of the proposal was built.)
 
 Principles the brief sets: keep API logic out of UI components; reusable API service modules; centralized authentication and session management in React Context (or the existing state solution); protected and permission-based routes; public layouts separate from staff layouts; reusable components and form validation; loading, empty, success and error states; preserve the login page; stay compatible with Vite and Vercel.
 
@@ -120,6 +137,7 @@ Endpoints: `POST /auth/login`, `/auth/logout`, `/auth/refresh`, `GET /auth/me`, 
 - Preserve the existing login design. Test every flow.
 - Known: `src/store/baseQuery.ts` re-auth sends the refresh token in the body, which is wrong for this backend (unused today).
 - Needs a real account for live testing (the owner provides one, via environment variables, never in chat or files).
+- **Done already (see "Invitation workflow"):** the `/accept-invite` flow and its sign-in hand-off. Everything else in this list is still to do.
 
 ## Session 3: Public portal
 
@@ -144,6 +162,8 @@ Notes, timeline, parties, documents (declare, upload, register), tasks (create, 
 ## Session 8: Staff management
 
 List, details, invite paralegal or supervisor, resend invite, edit, suspend and reactivate, permissions, promote and demote, history. The Director is protected.
+
+**Done already (see "Invitation workflow"):** invite paralegal, invite supervisor, resend invite, and the "waiting to activate" list. To do: the rest.
 
 ## Session 9: Focus areas
 

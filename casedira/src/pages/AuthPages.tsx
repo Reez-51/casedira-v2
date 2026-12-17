@@ -9,7 +9,7 @@ import { useFragmentToken } from '../state/useFragmentToken'
  * grey/primary colours like the login form does, not the theme tokens (which flip in dark mode).
  */
 
-function CardPage({ title, children }: { title: string; children: ReactNode }) {
+export function CardPage({ title, children }: { title: string; children: ReactNode }) {
   return (
     <>
       <h2 className="text-xl font-semibold text-gray-900">{title}</h2>

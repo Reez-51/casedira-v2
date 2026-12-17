@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { AuthShell } from '../component/AuthLayout'
-import { returnPathFrom } from '../routes'
+import { activatedEmailFrom, returnPathFrom } from '../routes'
 import { useApp } from '../state/AppContext'
 
 /**
@@ -13,8 +13,10 @@ export default function LoginPage() {
   const navigate = useNavigate()
   const { state } = useLocation()
   const returnTo = returnPathFrom(state)
+  // Sent here by /accept-invite after the account was activated: say so, and fill in the email.
+  const activatedEmail = activatedEmailFrom(state)
 
-  const [email, setEmail] = useState('')
+  const [email, setEmail] = useState(activatedEmail ?? '')
   const [password, setPassword] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
@@ -60,6 +62,12 @@ export default function LoginPage() {
         Enter your staff account details to continue.
       </p>
 
+      {activatedEmail && (
+        <div role="status" className="mb-5 rounded-lg bg-green-50 p-3 text-sm text-green-800">
+          Your account is active. Sign in with the password you just chose.
+        </div>
+      )}
+
       <form onSubmit={handleSubmit} className="space-y-5">
         <div>
           <label
@@ -93,6 +101,7 @@ export default function LoginPage() {
             id="password"
             type="password"
             autoComplete="current-password"
+            autoFocus={activatedEmail !== null}
             required
             value={password}
             onChange={(event) => setPassword(event.target.value)}

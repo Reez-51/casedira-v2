@@ -62,7 +62,9 @@ export type PageKind =
   | 'login' // the existing sign-in form
   | 'caseList' // the Dashboard (`/`, `/cases` and `/follow-ups` share it on purpose)
   | 'signedOut' // the sign-out confirmation
-  | 'emailLink' // a page reached from an emailed link: reads the #token, then clears it
+  | 'emailLink' // a page reached from an emailed link: reads the #token, then clears it (form not built yet)
+  | 'acceptInvite' // /accept-invite: the invited person chooses a password (built)
+  | 'inviteStaff' // /staff/invite: invite a paralegal or a supervisor, resend an invitation (built)
   | 'placeholder' // not built yet
 
 /** How a public route is framed. `self` = the page draws its own frame (the sign-in form). */
@@ -129,7 +131,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
     // The backend's invitation email links here, with the token in the #fragment.
     path: PATHS.acceptInvite,
     label: 'Accept invitation',
-    page: 'emailLink',
+    page: 'acceptInvite',
     layout: 'auth',
     description: 'Activate your account by choosing a password.',
     api: ['POST /auth/accept-invite'],
@@ -285,10 +287,17 @@ export const STAFF_ROUTES: readonly StaffRoute[] = [
   {
     path: PATHS.staffInvite,
     label: 'Invite staff',
-    page: 'placeholder',
+    page: 'inviteStaff',
     access: { any: ['onboard_paralegals', 'manage_supervisors'] },
+    nav: { icon: '＋' },
     description: 'Invite a paralegal or a supervisor by email. They choose their own password.',
-    api: ['POST /staff/paralegals', 'POST /staff/supervisors'],
+    api: [
+      'POST /staff/paralegals',
+      'POST /staff/supervisors',
+      'POST /staff/{id}/resend-invite',
+      'GET /staff',
+      'GET /focus-areas',
+    ],
   },
   {
     // "Needs view_staff, except that anyone may read their own" (GET /staff/{id}).
@@ -432,4 +441,16 @@ export function returnPathFrom(state: unknown): string {
   if (!pathname.startsWith('/') || pathname.startsWith('//')) return PATHS.home
   if (pathname === PATHS.login || pathname === PATHS.logout) return PATHS.home
   return pathname + search
+}
+
+/**
+ * After someone activates their account (`/accept-invite`) they are sent to the sign-in page with the
+ * email the server confirmed, in router state: `{ activated: 'name@org.org' }`. The sign-in form shows
+ * a "your account is active" note and pre-fills the email. Only a plausible email string counts: the
+ * state is ours, but a hand-built history entry could hold anything.
+ */
+export function activatedEmailFrom(state: unknown): string | null {
+  const email = (state as { activated?: unknown } | null)?.activated
+  if (typeof email !== 'string' || email.length === 0 || email.length > 254) return null
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : null
 }

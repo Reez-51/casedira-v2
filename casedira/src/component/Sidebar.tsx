@@ -1,4 +1,4 @@
-import { NavLink } from 'react-router-dom'
+import { NavLink, useLocation } from 'react-router-dom'
 import { PATHS, STAFF_ROUTES, type NavItem as NavMeta, type StaffRoute } from '../routes'
 import { useApp } from '../state/AppContext'
 import { useCan } from '../state/useCan'
@@ -7,13 +7,28 @@ import { useCan } from '../state/useCan'
 type NavRoute = StaffRoute & { nav: NavMeta }
 const NAV_ROUTES = STAFF_ROUTES.filter((r): r is NavRoute => r.nav !== undefined)
 
+/**
+ * Does another sidebar item own this page? `/staff/invite` has its own item, so it must not also
+ * light up `/staff`. (A nested page with no item of its own, like `/staff/history`, still belongs to
+ * its parent.)
+ */
+const ownedByAnotherItem = (route: NavRoute, pathname: string) =>
+  NAV_ROUTES.some(
+    (other) =>
+      other !== route &&
+      other.path.startsWith(`${route.path}/`) &&
+      (pathname === other.path || pathname.startsWith(`${other.path}/`)),
+  )
+
 function NavItem({ route, badge }: { route: NavRoute; badge?: number }) {
+  const { pathname } = useLocation()
+
   // NavLink sets aria-current="page" on the active link; the aria-[current=page] classes style it.
   // Without `end`, it stays active on the nested pages too (/staff is active on /staff/history).
   return (
     <NavLink
       to={route.path}
-      end={route.path === PATHS.home}
+      end={route.path === PATHS.home || ownedByAnotherItem(route, pathname)}
       className="flex items-center gap-[22px] rounded-[14px] px-5 py-4 text-left text-[17px] font-normal transition-colors duration-150 hover:bg-line aria-[current=page]:bg-brand-soft aria-[current=page]:text-brand phone:px-3.5 phone:py-2.5 phone:whitespace-nowrap"
     >
       <i className="w-5 shrink-0 text-center text-brand not-italic">{route.nav.icon}</i>

@@ -85,7 +85,7 @@ What a person may do is the `permissions` object of `GET /auth/me`. Only keys th
 | 1 | `/login` | Sign in | public | — | working |
 | 2 | `/forgot-password` | Forgot password | public | — | placeholder |
 | 3 | `/reset-password` | Reset password | public | — | placeholder |
-| 4 | `/accept-invite` | Accept invitation | public | — | placeholder |
+| 4 | `/accept-invite` | Accept invitation | public | — | built (see [invitations.md](invitations.md)) |
 | 5 | `/submit` | Submit a case | public | — | placeholder |
 | 6 | `/submit/status` | Check on a submission | public | — | placeholder |
 | 7 | `/apply` | Apply to become a paralegal | public | — | placeholder |
@@ -107,7 +107,7 @@ What a person may do is the `permissions` object of `GET /auth/me`. Only keys th
 | 23 | `/applications/:applicationId` | Application | staff | `view_paralegal_applications or manage_paralegal_applications` | placeholder |
 | 24 | `/staff` | Staff | staff | `view_staff` | placeholder |
 | 25 | `/staff/history` | Staff history | staff | `view_staff` | placeholder |
-| 26 | `/staff/invite` | Invite staff | staff | `onboard_paralegals or manage_supervisors` | placeholder |
+| 26 | `/staff/invite` | Invite staff | staff | `onboard_paralegals or manage_supervisors` | built (see [invitations.md](invitations.md)) |
 | 27 | `/staff/:staffId` | Staff member | staff | `view_staff` or own id | placeholder |
 | 28 | `/focus-areas` | Focus areas | staff | any staff | placeholder |
 | 29 | `/community-members` | Community members | staff | any staff | placeholder · not in docs |
@@ -415,7 +415,7 @@ Send `{}`: no fields (the API wants a JSON body on every POST).
 |---|---|
 | Audience | **Public**: no login |
 | Frame | AuthLayout (centred white card, like the sign-in form) |
-| Status | Placeholder. The one-time `#token` is read and cleared from the address bar; the form is not built. |
+| Status | **Built.** Reads the one-time `#token`, clears it from the address bar, shows the password form and calls `POST /auth/accept-invite`. See [invitations.md](invitations.md). |
 | Link | Named by the backend: the link in its email, `/accept-invite#token=…` |
 | Purpose | Activate your account by choosing a password. |
 
@@ -3890,8 +3890,8 @@ One layout (`CaseLayout`: heading and a tab per section) with the sections below
 | Audience | **Staff**: signed in (`RequireAuth`) |
 | Frame | Layout (sidebar + top bar) |
 | Access | needs `onboard_paralegals or manage_supervisors` |
-| Sidebar | no |
-| Status | Placeholder. Not built yet. |
+| Sidebar | yes |
+| Status | **Built.** Invite a paralegal or a supervisor, resend an invitation, list who has not activated yet. See [invitations.md](invitations.md). |
 | Purpose | Invite a paralegal or a supervisor by email. They choose their own password. |
 
 

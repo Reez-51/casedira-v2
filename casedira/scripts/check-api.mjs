@@ -96,6 +96,21 @@ try {
   const e = await expectError('refresh without a cookie', () => http.refresh())
   if (e) check(e.status === 401 && e.code === 'SESSION_EXPIRED', 'POST /auth/refresh without a cookie is 401 SESSION_EXPIRED', `${e.status} ${e.code}`)
 }
+{
+  // The invitation endpoint is public. These two requests change nothing: an empty body is refused
+  // field by field, and a made-up token (128 random bits, so it cannot be a real invitation) is refused
+  // as invalid. The wording of the 2nd is the API's way of saying "invalid, used or expired".
+  const e = await expectError('accept-invite {}', () => http.post('/auth/accept-invite', {}))
+  if (e) {
+    const fields = Array.isArray(e.details) ? e.details.map((d) => d.field).sort() : []
+    check(e.status === 400 && e.code === 'VALIDATION_ERROR' && fields.join() === 'new_password,token', 'POST /auth/accept-invite {} is 400 VALIDATION_ERROR (token, new_password)', `${e.status} ${e.code} [${fields}]`)
+  }
+}
+{
+  const token = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('')
+  const e = await expectError('accept-invite unknown token', () => http.post('/auth/accept-invite', { token, new_password: 'Check-Api-Only-1!x' }))
+  if (e) check(e.status === 400 && e.code === 'INVALID_TOKEN', 'POST /auth/accept-invite with an unknown token is 400 INVALID_TOKEN', `${e.status} ${e.code}`)
+}
 if (flag('probe-login')) {
   const e = await expectError('wrong password', () => http.post('/auth/login', { email: 'nobody@example.com', password: 'not-a-real-password' }))
   if (e) check(e.status === 401 && e.code === 'INVALID_CREDENTIALS', 'a wrong password is 401 INVALID_CREDENTIALS', `${e.status} ${e.code}`)

@@ -5,8 +5,10 @@ import CaseLayout from './component/CaseLayout'
 import Layout from './component/Layout'
 import PublicLayout from './component/PublicLayout'
 import { RequireAccess, RequireAuth, SessionSplash } from './component/RouteGuards'
+import AcceptInvitePage from './pages/AcceptInvitePage'
 import { AuthPlaceholder, EmailLinkPage } from './pages/AuthPages'
 import Dashboard from './pages/Dashboard'
+import InviteStaffPage from './pages/InviteStaffPage'
 import LoginPage from './pages/LoginPage'
 import NotFound from './pages/NotFound'
 import Placeholder from './pages/Placeholder'
@@ -39,6 +41,8 @@ function publicPage(route: PublicRoute) {
   switch (route.page) {
     case 'login':
       return <LoginPage />
+    case 'acceptInvite':
+      return <AcceptInvitePage />
     case 'emailLink':
       return <EmailLinkPage title={route.label} description={route.description} />
     default:
@@ -59,6 +63,8 @@ function staffPage(route: StaffRoute) {
       return <Dashboard />
     case 'signedOut':
       return <SignOutPage />
+    case 'inviteStaff':
+      return <InviteStaffPage />
     default:
       return (
         <Placeholder title={route.label}>

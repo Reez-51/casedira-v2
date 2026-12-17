@@ -130,6 +130,18 @@ describe('idempotency', () => {
     keeper.done() // the submission succeeded
     assert.equal(keeper.current(), 'key-2-0123456789ab')
   })
+
+  it('a keeper given a fingerprint keeps the key for the same request and renews it for a different one', () => {
+    let n = 0
+    const keeper = createIdempotencyKeeper(() => `key-${++n}-0123456789ab`)
+    assert.equal(keeper.current('{"email":"a@x.test"}'), 'key-1-0123456789ab')
+    assert.equal(keeper.current('{"email":"a@x.test"}'), 'key-1-0123456789ab') // same request: same key
+    // The person edited the form after a lost answer: a key stands for ONE request, so this is a new key.
+    assert.equal(keeper.current('{"email":"b@x.test"}'), 'key-2-0123456789ab')
+    assert.equal(keeper.current('{"email":"b@x.test"}'), 'key-2-0123456789ab')
+    keeper.done()
+    assert.equal(keeper.current('{"email":"b@x.test"}'), 'key-3-0123456789ab')
+  })
 })
 
 describe('buildQuery', () => {
