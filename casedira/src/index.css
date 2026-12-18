@@ -21,6 +21,16 @@
   --color-primary-deep: #0d222b;
   --color-primary-light: #81beda;
 
+  /* ---- DESTRUCTIVE ACTIONS (sign out, and any later "delete"): a fixed red FILL that always carries white
+     text, the way `primary` does for the brand. Not theme-aware on purpose (unlike `bad`, which is a text and
+     tint red that turns light in dark mode). White text: 4.8:1 on danger, 6.5:1 on danger-2, 8.3:1 on danger-3.
+     danger     the button at rest (#DC2626)
+     danger-2   hover
+     danger-3   pressed */
+  --color-danger: #dc2626;
+  --color-danger-2: #b91c1c;
+  --color-danger-3: #991b1b;
+
   --font-sans: "Instrument Sans", system-ui, sans-serif;
   /* Every heading (see the heading block at the end of this file). The fallbacks keep a heading
      readable while Manrope loads, or when there is no signal to load it at all. */

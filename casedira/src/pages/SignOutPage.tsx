@@ -42,7 +42,7 @@ export default function SignOutPage() {
         type="button"
         onClick={handleLogout}
         disabled={working}
-        className="mt-6 rounded-lg bg-primary px-5 py-3 text-sm font-semibold text-white hover:bg-primary-2 disabled:opacity-60"
+        className="mt-6 rounded-lg bg-danger px-5 py-3 text-sm font-semibold text-white transition-colors duration-150 enabled:hover:bg-danger-2 enabled:active:bg-danger-3 disabled:opacity-60"
       >
         {working ? 'Signing out...' : 'Confirm sign out'}
       </button>

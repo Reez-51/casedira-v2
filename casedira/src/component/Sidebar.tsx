@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { NavLink, useLocation } from 'react-router-dom'
 import { accessInWords, navState } from '../abilities'
@@ -113,8 +113,42 @@ function DisabledNavItem({ route }: { route: NavRoute }) {
   )
 }
 
+/**
+ * Brings the current page's item into view inside the nav. On a phone the nav is a strip that scrolls
+ * sideways and the footer items (Contact us / Help, Log out) sit at its far end, so a direct visit or a
+ * refresh would leave the highlighted item out of sight. Only the nav itself scrolls, never the page, and
+ * an item that is already fully in view is left alone (no movement on a normal click).
+ */
+function revealCurrentItem(nav: HTMLElement) {
+  const current = nav.querySelector('[aria-current="page"]')
+  if (!current) return
+  const box = nav.getBoundingClientRect()
+  const item = current.getBoundingClientRect()
+  if (item.left < box.left || item.right > box.right) {
+    nav.scrollLeft += item.left - box.left - (box.width - item.width) / 2
+  }
+  if (item.top < box.top || item.bottom > box.bottom) {
+    nav.scrollTop += item.top - box.top - (box.height - item.height) / 2
+  }
+}
+
 export default function Sidebar() {
   const { overdueTasks, user } = useApp()
+  const { pathname } = useLocation()
+  const navRef = useRef<HTMLElement>(null)
+
+  useEffect(() => {
+    const nav = navRef.current
+    if (!nav) return
+    revealCurrentItem(nav)
+    // The web font arrives after first paint and widens every item (a rotation or a resize moves them
+    // too), which can push the one we just brought into view back over the edge. Watching the items'
+    // sizes catches all of those; it does not fire when the person scrolls the strip themselves.
+    const watcher = new ResizeObserver(() => revealCurrentItem(nav))
+    watcher.observe(nav)
+    for (const item of nav.children) watcher.observe(item)
+    return () => watcher.disconnect()
+  }, [pathname])
 
   // What each item is for this person: a link, greyed with the reason, or not shown at all. (Typing the
   // URL of a page they may not open still gets the "no access" page: this is a convenience, the server decides.)
@@ -141,6 +175,7 @@ export default function Sidebar() {
 
       {/* -m-1 p-1: room for the 4px focus ring, which a scroll container would otherwise cut off at its edge. */}
       <nav
+        ref={navRef}
         aria-label="Main"
         className="-m-1 flex min-h-0 min-w-0 flex-1 flex-col gap-1.5 overflow-y-auto overscroll-contain p-1 phone:flex-row phone:overflow-x-auto phone:overflow-y-hidden"
       >
