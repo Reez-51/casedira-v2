@@ -10,7 +10,7 @@ export interface CaseWriteAccess {
   /** Show the add/change controls. */
   mayWrite: boolean
   /** A supervisor with `edit_cases` AND `view_all_cases`: the only people who may hide a document or see hidden ones. */
-  mayEditEveryCase: boolean
+  mayHideDocuments: boolean
   /** Who works on the case (the lead and the assignees); empty until read, or when it could not be. */
   team: readonly CaseTeamMember[]
   userId: string | null
@@ -30,7 +30,7 @@ export interface CaseWriteAccess {
 export function useCaseWriteAccess(caseId: string, options: { needTeam?: boolean } = {}): CaseWriteAccess {
   const { user } = useApp()
   const can = useCan()
-  const mayEditEveryCase = can({ all: ['edit_cases', 'view_all_cases'] })
+  const mayEditEveryCase = can('editEveryCase')
   const readTeam = Boolean(options.needTeam) || !mayEditEveryCase
 
   const team = useResource<readonly CaseTeamMember[]>(`case-team:${caseId}:${readTeam}`, (signal) =>
@@ -45,5 +45,5 @@ export function useCaseWriteAccess(caseId: string, options: { needTeam?: boolean
     teamFailed: team.error !== null,
   })
 
-  return { access, mayWrite: access === 'allowed' || access === 'unknown', mayEditEveryCase, team: team.data ?? [], userId }
+  return { access, mayWrite: access === 'allowed' || access === 'unknown', mayHideDocuments: can('hideDocument'), team: team.data ?? [], userId }
 }

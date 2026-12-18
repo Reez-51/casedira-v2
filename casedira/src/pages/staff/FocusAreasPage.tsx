@@ -23,7 +23,7 @@ const VIEW_LABELS: Record<FocusAreaView, string> = { all: 'All', active: 'Active
 export default function FocusAreasPage() {
   const can = useCan()
   const { refreshCases } = useApp()
-  const canManage = can({ all: ['manage_focus_areas'] })
+  const canManage = can('manageFocusAreas')
 
   const [view, setView] = useUrlParam(focusAreaParams, 'faView')
   const [notice, setNotice] = useState('')

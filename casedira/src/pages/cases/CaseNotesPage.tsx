@@ -10,7 +10,7 @@ import { useResource } from '../../hooks/useResource'
 import { lastPage, shownRange } from '../../pagination'
 import { casesApi } from '../../services/casesApi'
 import { useApp } from '../../state/AppContext'
-import { useCan } from '../../state/useCan'
+import { mayWriteOnCase } from '../../abilities'
 import { useUrlParams } from '../../url'
 import { useCaseContext } from './caseContext'
 import CaseNoteCard from './notes/CaseNoteCard'
@@ -29,11 +29,10 @@ export default function CaseNotesPage() {
   const { caseId = '' } = useParams()
   const { caseRecord } = useCaseContext()
   const { user } = useApp()
-  const can = useCan()
   const [{ notesPage, notesKind }, setParams] = useUrlParams(caseNotesParams)
 
   const assigned = !!user && caseRecord.assignees.some((a) => a.id === user.id)
-  const mayWrite = assigned || can({ all: ['edit_cases', 'view_all_cases'] })
+  const mayWrite = mayWriteOnCase(user, assigned)
 
   const kind = notesKind === 'all' ? undefined : notesKind
   const notes = useResource(

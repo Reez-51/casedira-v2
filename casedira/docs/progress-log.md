@@ -4,6 +4,20 @@ Newest first. Plan and requirements: [implementation-plan.md](implementation-pla
 
 ---
 
+## Roles, permissions and the sidebar (2026-12-18)
+
+**Verdict: access rules now live in one table and the sidebar, the routes and every page's buttons read it. Verified in a real browser, for seven kinds of person, against the stand-in API (not the live server). Nothing was invented; the gaps are listed in [permissions.md](permissions.md).**
+
+- **Inspected first:** the backend has two roles (`supervisor`, `paralegal`) and 16 permission keys; authorization is the keys on `GET /auth/me`, never the role or title. The app already hid sidebar items and refused typed URLs, but about twenty screens each typed their own `can({ all: [...] })` and the sidebar could only show or hide.
+- **Built:** `src/abilities.ts` (19 named abilities, each with the keys it needs, a kind, and the documented operations that enforce it; `navState`; `mayEditCase` and `mayWriteOnCase` for the two case rules; `accessInWords`). `useCan()` now takes an ability name. `routes.ts` takes every route's `access` from the table. All inline checks (Dashboard, invite, staff list and member, applications, submissions, focus areas, tasks, the five case pages) were replaced by names; behaviour is unchanged. `Forbidden` says what is needed in words and keys. The unused `describeAccess` was removed.
+- **Sidebar:** a link when the person holds what the item needs; otherwise greyed, not a link, with a tooltip saying what it needs when the item is in their own role's area (Staff, Invite staff, Submissions, Applications: a supervisor whose custom permissions leave them out); otherwise not shown (a paralegal who was not granted them). Keyboard-focusable, described to screen readers, Escape closes the tooltip, works on the phone strip and in dark mode, no new colour.
+- **Assumption to confirm:** the backend does not say which role an item is for. The four supervisor areas follow its wording ("supervisors usually have it, paralegals do not").
+- **Reported gaps:** no export, no firm-wide settings, no delete or approve permission, the paralegal default permissions undocumented. See permissions.md.
+- **Tests:** `npm run lint` clean; `npm run build` passes; `npm test` **795/795** (30 new in `tests/abilities.test.ts`: the table against the 16 keys, the route map reading it, the sidebar matrix per person, the two case rules). Browser: 288 checks on sidebar, tooltip (not clickable, Enter does nothing, on screen, Escape), typed URLs (refused pages ask the server for nothing), the dashboard button, refresh and signing in again, plus 195 on the buttons of every case page assigned and not assigned, focus areas, submissions, applications, invitations and tasks; 0 contract violations. Throwaway probes, not committed.
+- **Not done / not verified:** the live server and a real paralegal account; a screen reader; Safari and Firefox.
+
+---
+
 ## Public site redesign after a design reference (2026-12-18)
 
 **Verdict: the landing page, header, footer and shared blocks were redesigned and verified in a real browser against the stand-in API (not the live server). Beam's craft was studied in a real browser (typography, spacing, header behaviour, the product window, floating cards, section rhythm) and translated; none of its brand, colours, copy, figures or layout was copied. Details: [public-site.md](public-site.md), "Visual design".**

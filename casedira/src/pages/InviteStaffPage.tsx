@@ -91,10 +91,10 @@ type Prepared =
 export default function InviteStaffPage() {
   const { focusAreas } = useApp()
   const can = useCan()
-  const mayInviteParalegal = can({ all: ['onboard_paralegals'] })
-  const mayInviteSupervisor = can({ all: ['manage_supervisors'] })
-  const mayAssignFocus = can({ all: ['manage_paralegal_focus'] })
-  const mayViewStaff = can({ all: ['view_staff'] })
+  const mayInviteParalegal = can('inviteParalegal')
+  const mayInviteSupervisor = can('inviteSupervisor')
+  const mayAssignFocus = can('chooseFocusAreas')
+  const mayViewStaff = can('openStaff')
 
   const [role, setRole] = useState<StaffRole>(mayInviteParalegal ? 'paralegal' : 'supervisor')
   const [fullName, setFullName] = useState('')

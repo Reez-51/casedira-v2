@@ -1,10 +1,14 @@
+import { useId, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { NavLink, useLocation } from 'react-router-dom'
+import { accessInWords, navState } from '../abilities'
 import { PATHS, STAFF_ROUTES, type NavItem as NavMeta, type StaffRoute } from '../routes'
 import { useApp } from '../state/AppContext'
-import { useCan } from '../state/useCan'
 import BrandLogo from './BrandLogo'
 
-// The sidebar is the staff routes that have a `nav`; who sees which is decided by `access`.
+// The sidebar is the staff routes that have a `nav`; what each person sees of it is `navState` (abilities.ts):
+// a link for what they may open, a greyed item with the reason for what belongs to their role's area but
+// not to their permissions, and nothing for the rest.
 type NavRoute = StaffRoute & { nav: NavMeta }
 const NAV_ROUTES = STAFF_ROUTES.filter((r): r is NavRoute => r.nav !== undefined)
 
@@ -43,14 +47,88 @@ function NavItem({ route, badge }: { route: NavRoute; badge?: number }) {
   )
 }
 
-export default function Sidebar() {
-  const { overdueTasks } = useApp()
-  const can = useCan()
+/**
+ * An item of this person's own area that their permissions do not include: shown so they know it exists,
+ * but greyed and not a link at all (no `href`, nothing to click or activate). It stays focusable so the
+ * reason can be read with the keyboard and by a screen reader (`aria-describedby`); on hover or focus the
+ * reason also shows as a tooltip. The tooltip is drawn in a portal at fixed coordinates because the
+ * `<nav>` scrolls and would cut a tooltip off at its edge.
+ */
+function DisabledNavItem({ route }: { route: NavRoute }) {
+  const reasonId = useId()
+  const ref = useRef<HTMLSpanElement>(null)
+  const [at, setAt] = useState<{ top: number; left: number; below: boolean } | null>(null)
 
-  // Only what this person may open. (Typing the URL of a hidden page still gets the "no access" page.)
-  const visible = NAV_ROUTES.filter((route) => can(route.access))
-  const mainRoutes = visible.filter((route) => !route.nav.footer)
-  const footerRoutes = visible.filter((route) => route.nav.footer)
+  const needs = accessInWords(route.access)
+  const reason = `You don't have permission to open ${route.label}.${needs ? ` It needs: ${needs}.` : ''} Ask a supervisor if you need it.`
+
+  const show = () => {
+    const box = ref.current?.getBoundingClientRect()
+    if (!box) return
+    // On the phone the sidebar is a strip across the top: the reason goes under the item, not beside it.
+    const below = window.matchMedia('(max-width: 860px)').matches
+    const width = 260
+    const left = below ? Math.min(Math.max(8, box.left), window.innerWidth - width - 8) : box.right + 12
+    setAt({ top: below ? box.bottom + 8 : box.top + box.height / 2, left, below })
+  }
+  const hide = () => setAt(null)
+
+  return (
+    <>
+      <span
+        ref={ref}
+        role="link"
+        aria-disabled="true"
+        tabIndex={0}
+        aria-describedby={reasonId}
+        onMouseEnter={show}
+        onMouseLeave={hide}
+        onFocus={show}
+        onBlur={hide}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') hide()
+        }}
+        data-nav-state="disabled"
+        className="flex cursor-not-allowed items-center gap-[22px] rounded-[14px] px-5 py-4 text-left text-[17px] font-normal text-mute opacity-60 select-none phone:px-3.5 phone:py-2.5 phone:whitespace-nowrap"
+      >
+        <i className="w-5 shrink-0 text-center not-italic">{route.nav.icon}</i>
+        {route.label}
+      </span>
+      <span id={reasonId} className="sr-only">
+        {reason}
+      </span>
+      {at &&
+        createPortal(
+          <div
+            role="presentation"
+            aria-hidden="true"
+            style={{ top: at.top, left: at.left }}
+            className={`pointer-events-none fixed z-50 w-[260px] rounded-[10px] bg-ink px-3 py-2 text-sm leading-snug text-canvas shadow-float ${at.below ? '' : '-translate-y-1/2'}`}
+          >
+            {reason}
+          </div>,
+          document.body,
+        )}
+    </>
+  )
+}
+
+export default function Sidebar() {
+  const { overdueTasks, user } = useApp()
+
+  // What each item is for this person: a link, greyed with the reason, or not shown at all. (Typing the
+  // URL of a page they may not open still gets the "no access" page: this is a convenience, the server decides.)
+  const items = NAV_ROUTES.map((route) => ({ route, state: navState(user, route.access, route.nav.area) })).filter(
+    (item) => item.state !== 'hidden',
+  )
+  const mainItems = items.filter(({ route }) => !route.nav.footer)
+  const footerItems = items.filter(({ route }) => route.nav.footer)
+  const renderItem = ({ route, state }: (typeof items)[number]) =>
+    state === 'enabled' ? (
+      <NavItem key={route.path} route={route} badge={route.nav.overdueBadge ? overdueTasks : undefined} />
+    ) : (
+      <DisabledNavItem key={route.path} route={route} />
+    )
 
   return (
     // The sidebar itself never scrolls: the logo is a fixed block at the top and only <nav> scrolls, so
@@ -66,18 +144,10 @@ export default function Sidebar() {
         aria-label="Main"
         className="-m-1 flex min-h-0 min-w-0 flex-1 flex-col gap-1.5 overflow-y-auto overscroll-contain p-1 phone:flex-row phone:overflow-x-auto phone:overflow-y-hidden"
       >
-        {mainRoutes.map((route) => (
-          <NavItem
-            key={route.path}
-            route={route}
-            badge={route.nav.overdueBadge ? overdueTasks : undefined}
-          />
-        ))}
+        {mainItems.map(renderItem)}
 
         <div className="flex-1 phone:hidden" />
-        {footerRoutes.map((route) => (
-          <NavItem key={route.path} route={route} />
-        ))}
+        {footerItems.map(renderItem)}
       </nav>
     </aside>
   )

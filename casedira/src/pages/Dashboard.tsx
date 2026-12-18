@@ -104,7 +104,7 @@ export default function Dashboard() {
         </div>
 
         {/* Opening a case needs create_cases and view_all_cases (POST /cases): without both, there is no button. */}
-        {can({ all: ['create_cases', 'view_all_cases'] }) && (
+        {can('createCase') && (
           <Link
             to={PATHS.newCase}
             className="ml-auto rounded-[14px] border border-primary bg-primary px-5 py-3 font-semibold text-white hover:bg-primary-2"

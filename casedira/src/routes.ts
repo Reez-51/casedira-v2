@@ -12,6 +12,7 @@
  *   PUBLIC_ROUTES  no login (the public forms and the sign-in / password pages)
  *   STAFF_ROUTES   signed-in staff only; `access` narrows it to people holding certain permissions
  */
+import { accessOf, type StaffRole } from './abilities.ts'
 import type { Access } from './permissions.ts'
 
 export const PATHS = {
@@ -131,6 +132,14 @@ export interface NavItem {
   footer?: boolean
   /** Show the number of overdue follow-ups next to the label. */
   overdueBadge?: boolean
+  /**
+   * The role this item is FOR (the sidebar's rule is `navState` in `abilities.ts`). Someone of that role
+   * who was not granted what `access` asks for sees it greyed and not clickable, with the reason;
+   * anyone else sees it only when granted. No `area` = hidden from whoever may not open it.
+   * The backend names no audience per screen: the four supervisor areas below follow its wording
+   * ("supervisors usually have it, paralegals do not") and are an assumption, reported in docs/permissions.md.
+   */
+  area?: StaffRole
 }
 
 export interface StaffRoute extends RouteBase {
@@ -245,10 +254,9 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
 
 /* ---- staff ----------------------------------------------------------------------------- */
 
-const SUBMISSIONS_ACCESS: Access = { any: ['view_case_submissions', 'manage_case_submissions'] }
-const APPLICATIONS_ACCESS: Access = {
-  any: ['view_paralegal_applications', 'manage_paralegal_applications'],
-}
+// Every `access` below comes from the one permission table (`abilities.ts`), never typed out here.
+const SUBMISSIONS_ACCESS = accessOf('openSubmissions')
+const APPLICATIONS_ACCESS = accessOf('openApplications')
 
 export const STAFF_ROUTES: readonly StaffRoute[] = [
   /* The case list. The server returns only the cases the person may see (everyone may open the
@@ -272,7 +280,7 @@ export const STAFF_ROUTES: readonly StaffRoute[] = [
     path: PATHS.newCase,
     label: 'New case',
     page: 'newCase',
-    access: { all: ['create_cases', 'view_all_cases'] },
+    access: accessOf('createCase'),
     description: 'Open a case directly, for a walk-in client.',
     api: ['POST /cases', 'GET /focus-areas'],
   },
@@ -300,7 +308,7 @@ export const STAFF_ROUTES: readonly StaffRoute[] = [
     label: 'Submissions',
     page: 'submissions',
     access: SUBMISSIONS_ACCESS,
-    nav: { icon: '✉' },
+    nav: { icon: '✉', area: 'supervisor' },
     description: 'The inbox of case submissions: triage by stage, conflict check and notes.',
     api: ['GET /submissions'],
   },
@@ -323,7 +331,7 @@ export const STAFF_ROUTES: readonly StaffRoute[] = [
     label: 'Applications',
     page: 'applications',
     access: APPLICATIONS_ACCESS,
-    nav: { icon: '✎' },
+    nav: { icon: '✎', area: 'supervisor' },
     description: 'Paralegal applications: stages, notes and files.',
     api: ['GET /applications'],
   },
@@ -345,8 +353,8 @@ export const STAFF_ROUTES: readonly StaffRoute[] = [
     path: PATHS.staff,
     label: 'Staff',
     page: 'staffList',
-    access: { all: ['view_staff'] },
-    nav: { icon: '☻' },
+    access: accessOf('openStaff'),
+    nav: { icon: '☻', area: 'supervisor' },
     description: 'The team: supervisors and paralegals.',
     api: ['GET /staff'],
   },
@@ -354,7 +362,7 @@ export const STAFF_ROUTES: readonly StaffRoute[] = [
     path: PATHS.staffHistory,
     label: 'Staff history',
     page: 'staffHistory',
-    access: { all: ['view_staff'] },
+    access: accessOf('openStaff'),
     description: 'Who changed whom: the audit trail of the team.',
     api: ['GET /staff/history'],
   },
@@ -362,8 +370,8 @@ export const STAFF_ROUTES: readonly StaffRoute[] = [
     path: PATHS.staffInvite,
     label: 'Invite staff',
     page: 'inviteStaff',
-    access: { any: ['onboard_paralegals', 'manage_supervisors'] },
-    nav: { icon: '＋' },
+    access: accessOf('inviteStaff'),
+    nav: { icon: '＋', area: 'supervisor' },
     description: 'Invite a paralegal or a supervisor by email. They choose their own password.',
     api: [
       'POST /staff/paralegals',
@@ -378,7 +386,7 @@ export const STAFF_ROUTES: readonly StaffRoute[] = [
     path: PATHS.staffMember,
     label: 'Staff member',
     page: 'staffMember',
-    access: { all: ['view_staff'], orOwn: 'staffId' },
+    access: { ...accessOf('openStaff'), orOwn: 'staffId' },
     description: 'One person: their details, status, permissions and focus areas.',
     api: [
       'GET /staff/{id}',

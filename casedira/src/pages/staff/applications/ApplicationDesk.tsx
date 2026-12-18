@@ -36,10 +36,10 @@ export default function ApplicationDesk({ id }: { id: string }) {
 
   // PATCH needs manage_paralegal_applications; inviting also needs onboard_paralegals (and
   // manage_paralegal_focus to assign the focus areas). The server checks all of them.
-  const mayReview = can({ all: ['manage_paralegal_applications'] })
-  const mayInvite = can({ all: ['manage_paralegal_applications', 'onboard_paralegals'] })
-  const mayAssignFocus = can({ all: ['manage_paralegal_focus'] })
-  const mayViewStaff = can({ all: ['view_staff'] })
+  const mayReview = can('reviewApplication')
+  const mayInvite = can('inviteApplicant')
+  const mayAssignFocus = can('chooseFocusAreas')
+  const mayViewStaff = can('openStaff')
 
   const changed = (text: string) => {
     setStale('')

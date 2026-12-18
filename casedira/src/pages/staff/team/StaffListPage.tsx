@@ -79,7 +79,7 @@ const COLUMNS: readonly Column<StaffMember>[] = [
 
 export default function StaffListPage() {
   const can = useCan()
-  const mayInvite = can({ any: ['onboard_paralegals', 'manage_supervisors'] })
+  const mayInvite = can('inviteStaff')
 
   const [filters, setFilters] = useUrlParams(staffListParams)
   const { staffPage: page, staffQ, staffRole, staffStatus } = filters

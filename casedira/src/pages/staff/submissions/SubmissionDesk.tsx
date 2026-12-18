@@ -33,8 +33,8 @@ export default function SubmissionDesk({ id }: { id: string }) {
   }, [notice])
 
   // PATCH needs manage_case_submissions; converting also needs create_cases. The server checks both.
-  const mayTriage = can({ all: ['manage_case_submissions'] })
-  const mayConvert = can({ all: ['manage_case_submissions', 'create_cases'] })
+  const mayTriage = can('triageSubmission')
+  const mayConvert = can('convertSubmission')
 
   const changed = (text: string) => {
     setStale('')

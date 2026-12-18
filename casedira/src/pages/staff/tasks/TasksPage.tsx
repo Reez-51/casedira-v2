@@ -50,7 +50,7 @@ const EMPTY: Record<TaskView, { title: string; hint: string }> = {
 export default function TasksPage() {
   const { user, refreshOverdue } = useApp()
   const can = useCan()
-  const mayEditEveryCase = can({ all: ['edit_cases', 'view_all_cases'] })
+  const mayEditEveryCase = can('editEveryCase')
   const today = useToday()
 
   const [values, setValues] = useUrlParams(taskListParams)

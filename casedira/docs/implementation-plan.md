@@ -63,6 +63,10 @@ Requested by the owner as a stand-alone task. The card is built; **no AI service
 
 Requested by the owner as a stand-alone task: the landing page, About, Features, How it works, Contact, Privacy policy, Terms and `/accept-invite/:token`. Built and stand-in-verified; **the staff dashboard moved from `/` to `/dashboard`** so `/` can be the public landing page. It was then redesigned after a design reference (premium SaaS presentation, brand palette kept): see public-site.md, "Visual design". Open items for the owner (contact endpoint, invitation lookup endpoint, lawyer review of the legal drafts, real contact details, copy review) are listed in [public-site.md](public-site.md). It does not change the ten sessions below; Session 3 (public portal) still needs the privacy notice text and version, which `/privacy-policy` is a draft toward.
 
+## Roles, permissions and the sidebar (2026-12-18)
+
+Requested by the owner as a stand-alone task: role-based access for the sidebar, the routes and the buttons, from the roles and permissions that already exist. Built and stand-in-verified: one permission table (`src/abilities.ts`), a three-state sidebar (link, greyed with a reason, not shown), every page's buttons reading the same table. Nothing was invented; what the checklist asks for and the product lacks (export, settings, delete and approve permissions, the paralegal default set, which role an item is for) is reported in [permissions.md](permissions.md). It does not change the ten sessions below.
+
 ## Invitation workflow (pulled forward from Sessions 2 and 8)
 
 Requested by the owner as a stand-alone task: the complete chain from sending an invitation to accepting it and signing in. Full write-up, contract and manual test steps: [invitations.md](invitations.md).

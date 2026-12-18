@@ -34,7 +34,7 @@ async function load(id: string, signal: AbortSignal): Promise<Loaded> {
 export default function StaffMemberPage() {
   const { staffId = '' } = useParams()
   const can = useCan()
-  const mayViewStaff = can({ all: ['view_staff'] })
+  const mayViewStaff = can('openStaff')
   const back = mayViewStaff ? { to: PATHS.staff, label: 'Back to staff' } : { to: PATHS.dashboard, label: 'Back to dashboard' }
   const backLink = (
     <Link to={back.to} className={linkButtonClass()}>

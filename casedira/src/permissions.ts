@@ -73,12 +73,3 @@ export function can(
   if (access.any && !access.any.some(has)) return false
   return true
 }
-
-/** "view_staff" or "manage_supervisors": the keys a screen asks for, for the "no access" page. */
-export function describeAccess(access?: Access): string {
-  if (!access) return ''
-  const parts: string[] = []
-  if (access.all?.length) parts.push(access.all.join(' + '))
-  if (access.any?.length) parts.push(access.any.join(' or '))
-  return parts.join(', and ')
-}

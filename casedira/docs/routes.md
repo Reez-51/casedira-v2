@@ -992,7 +992,7 @@ Send `{}`: no fields (the API wants a JSON body on every POST).
 
 ## 4. Staff routes
 
-Everything here is inside `RequireAuth` (sign-in) and `Layout` (sidebar + top bar), and each page is wrapped in `RequireAccess` (permission check). The server enforces the same rules whatever the client shows.
+Everything here is inside `RequireAuth` (sign-in) and `Layout` (sidebar + top bar), and each page is wrapped in `RequireAccess` (permission check). The server enforces the same rules whatever the client shows. The rules come from one table, `src/abilities.ts`; how the sidebar treats an item a person may not open (link, greyed with a reason, or not shown) and the gaps are in [permissions.md](permissions.md).
 
 ### 9. `/dashboard` — Dashboard
 

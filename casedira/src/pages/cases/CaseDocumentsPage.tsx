@@ -32,11 +32,11 @@ function ExtractionNote({ doc }: { doc: CaseDocument }) {
  */
 export default function CaseDocumentsPage() {
   const { caseId = '' } = useParams()
-  const { access, mayWrite, mayEditEveryCase } = useCaseWriteAccess(caseId)
+  const { access, mayWrite, mayHideDocuments } = useCaseWriteAccess(caseId)
 
   const [showRemoved, setShowRemoved] = useState(false)
   // Only a supervisor who may curate documents is ever shown the hidden ones (the server refuses anybody else).
-  const includeRemoved = showRemoved && mayEditEveryCase
+  const includeRemoved = showRemoved && mayHideDocuments
   const documents = useResource(`documents:${caseId}:${includeRemoved}`, (signal) =>
     caseDocumentsApi.list(caseId, { includeRemoved }, signal),
   )
@@ -84,7 +84,7 @@ export default function CaseDocumentsPage() {
       cell: (doc) => (
         <div className="flex flex-wrap items-start gap-2">
           <DocumentOpenButton caseId={caseId} doc={doc} />
-          {mayEditEveryCase && !doc.removed && (
+          {mayHideDocuments && !doc.removed && (
             <Button
               size="sm"
               onClick={() => {
@@ -110,7 +110,7 @@ export default function CaseDocumentsPage() {
           </h2>
           <p className="mt-1 text-sm text-mute">Files for this case, including any the person who asked for help attached to their request.</p>
         </div>
-        {mayEditEveryCase && (
+        {mayHideDocuments && (
           <label className="ml-auto flex items-center gap-2 text-sm phone:ml-0">
             <input type="checkbox" checked={showRemoved} onChange={(e) => setShowRemoved(e.target.checked)} className="size-4 accent-primary" />
             Show removed documents

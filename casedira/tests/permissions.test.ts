@@ -1,7 +1,7 @@
 // Run with: npm test   (Node's built-in test runner; no extra dependencies)
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { PERMISSIONS, can, describeAccess, type Access, type Person } from '../src/permissions.ts'
+import { PERMISSIONS, can, type Access, type Person } from '../src/permissions.ts'
 
 const ME = '11111111-1111-4111-8111-111111111111'
 const OTHER = '22222222-2222-4222-8222-222222222222'
@@ -77,14 +77,5 @@ describe('can', () => {
   it('`orOwn` with no rule is open only to the owner', () => {
     assert.equal(can(person({}), { orOwn: 'staffId' }, { staffId: ME }), true)
     assert.equal(can(person({}), { orOwn: 'staffId' }, { staffId: OTHER }), false)
-  })
-})
-
-describe('describeAccess', () => {
-  it('says what a screen needs, for the "no access" page', () => {
-    assert.equal(describeAccess(undefined), '')
-    assert.equal(describeAccess({ all: ['create_cases', 'view_all_cases'] }), 'create_cases + view_all_cases')
-    assert.equal(describeAccess({ any: ['onboard_paralegals', 'manage_supervisors'] }), 'onboard_paralegals or manage_supervisors')
-    assert.equal(describeAccess({ all: ['view_staff'], any: ['edit_paralegals', 'manage_supervisors'] }), 'view_staff, and edit_paralegals or manage_supervisors')
   })
 })

@@ -1,7 +1,8 @@
 import { useNavigate } from 'react-router-dom'
 import Button from '../component/Button'
 import EmptyState from '../component/EmptyState'
-import { describeAccess, type Access } from '../permissions'
+import { accessInWords } from '../abilities'
+import type { Access } from '../permissions'
 import { PATHS } from '../routes'
 
 /**
@@ -10,7 +11,7 @@ import { PATHS } from '../routes'
  */
 export default function Forbidden({ access }: { access?: Access }) {
   const navigate = useNavigate()
-  const needs = describeAccess(access)
+  const needs = accessInWords(access, { keys: true })
 
   return (
     <EmptyState>

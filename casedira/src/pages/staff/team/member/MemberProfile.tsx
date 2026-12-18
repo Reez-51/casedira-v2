@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { abilitiesOf } from '../../../../forms/staff'
 import type { StaffMember } from '../../../../services/staff'
 import { useApp } from '../../../../state/AppContext'
+import { useCan } from '../../../../state/useCan'
 import DetailsSection from './DetailsSection'
 import FocusSection from './FocusSection'
 import InvitationSection from './InvitationSection'
@@ -16,8 +17,9 @@ import StatusSection from './StatusSection'
  */
 export default function MemberProfile({ member, onChanged }: { member: StaffMember; onChanged: (next?: StaffMember) => void }) {
   const { user, refreshUser } = useApp()
+  const can = useCan()
   const abilities = abilitiesOf(user, member)
-  const seesStaff = user?.permissions?.view_staff === true
+  const seesStaff = can('openStaff')
   // Goes up after each change, so the "recent changes" list reads again.
   const [version, setVersion] = useState(0)
 
@@ -30,7 +32,7 @@ export default function MemberProfile({ member, onChanged }: { member: StaffMemb
   const section = { member, abilities, onChanged: changed }
 
   // Why the access controls are missing, when it is a rule and not a missing permission.
-  const holdsAccessPowers = user?.permissions?.manage_supervisors === true || user?.permissions?.manage_paralegal_status === true
+  const holdsAccessPowers = can('changeStaffAccess')
   const lockNote =
     seesStaff && holdsAccessPowers && abilities.lock === 'self'
       ? 'This is your own account. Nobody can change their own status, role or permissions: ask another supervisor.'

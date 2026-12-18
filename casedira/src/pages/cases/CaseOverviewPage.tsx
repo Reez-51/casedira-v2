@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom'
 import Button from '../../component/Button'
 import { SuccessNotice } from '../../component/feedback/StateViews'
 import { useApp } from '../../state/AppContext'
+import { mayEditCase } from '../../abilities'
 import { useCan } from '../../state/useCan'
 import { justOpenedFrom } from './caseNavState'
 import { useCaseContext } from './caseContext'
@@ -31,11 +32,11 @@ export default function CaseOverviewPage() {
 
   const myId = user?.id ?? null
   const assignedToMe = myId !== null && c.assignees.some((a) => a.id === myId)
-  const seesAll = can({ all: ['view_all_cases'] })
+  const seesAll = can('seeEveryCase')
   // "Needs edit_cases and a case you may edit: every case with view_all_cases, otherwise only one you are assigned to."
-  const mayEdit = can({ all: ['edit_cases'] }) && (seesAll || assignedToMe)
-  const mayAssign = can({ all: ['assign_cases'] })
-  const maySeeSubmission = can({ any: ['view_case_submissions', 'manage_case_submissions'] })
+  const mayEdit = mayEditCase(user, assignedToMe)
+  const mayAssign = can('assignCase')
+  const maySeeSubmission = can('openSubmissions')
 
   const justOpened = justOpenedFrom(location.state) && c.assignees.length === 0
 
@@ -94,7 +95,7 @@ export default function CaseOverviewPage() {
       <CaseAssignmentsPanel
         caseRecord={c}
         canAssign={mayAssign}
-        canListStaff={can({ all: ['view_staff'] })}
+        canListStaff={can('openStaff')}
         myId={myId}
         seesOnlyAssigned={!seesAll}
         onSaved={saved}
