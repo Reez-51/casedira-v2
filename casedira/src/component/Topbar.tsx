@@ -61,7 +61,7 @@ export default function Topbar() {
     setQ(value)
 
     if (!CASE_LIST_PATHS.includes(pathname)) {
-      navigate(PATHS.home)
+      navigate(PATHS.dashboard)
     }
   }
 

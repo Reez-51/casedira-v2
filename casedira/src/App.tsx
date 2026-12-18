@@ -6,6 +6,7 @@ import CaseLayout from './component/CaseLayout'
 import Layout from './component/Layout'
 import PublicLayout from './component/PublicLayout'
 import { RequireAccess, RequireAuth, SessionSplash } from './component/RouteGuards'
+import SiteLayout from './component/site/SiteLayout'
 import AcceptInvitePage from './pages/AcceptInvitePage'
 import { AuthPlaceholder } from './pages/AuthPages'
 import ForgotPasswordPage from './pages/auth/ForgotPasswordPage'
@@ -24,6 +25,14 @@ import NotFound from './pages/NotFound'
 import Placeholder from './pages/Placeholder'
 import ApplicationStatusPage from './pages/public/ApplicationStatusPage'
 import ApplyPage from './pages/public/ApplyPage'
+import AboutPage from './pages/public/site/AboutPage'
+import AcceptInviteTokenPage from './pages/public/site/AcceptInviteTokenPage'
+import ContactPage from './pages/public/site/ContactPage'
+import FeaturesPage from './pages/public/site/FeaturesPage'
+import HomePage from './pages/public/site/HomePage'
+import HowItWorksPage from './pages/public/site/HowItWorksPage'
+import PrivacyPage from './pages/public/site/PrivacyPage'
+import TermsPage from './pages/public/site/TermsPage'
 import SubmissionStatusPage from './pages/public/SubmissionStatusPage'
 import SubmitCasePage from './pages/public/SubmitCasePage'
 import SignOutPage from './pages/SignOutPage'
@@ -54,6 +63,7 @@ import { AppProvider } from './state/AppProvider'
  * The router. The list of pages is src/routes.ts; this file only turns it into <Route>s:
  *
  *   public   /login ........................ the sign-in form, which draws its own frame
+ *            SiteLayout ................... the public website: home, about, features, how it works, contact, legal
  *            AuthLayout ................... forgot / reset password, accept an invitation
  *            PublicLayout ................. the public forms (submit a case, apply) and their status checks
  *   staff    RequireAuth > Layout > RequireAccess(page)
@@ -65,7 +75,15 @@ const NOT_BUILT = 'This screen is not built yet.'
 
 /** Public screens, by page kind. A kind that is not here (and is not the sign-in form) is a stand-in. */
 const PUBLIC_PAGES: Partial<Record<PageKind, ComponentType>> = {
+  landing: HomePage,
+  about: AboutPage,
+  features: FeaturesPage,
+  howItWorks: HowItWorksPage,
+  contact: ContactPage,
+  privacy: PrivacyPage,
+  terms: TermsPage,
   acceptInvite: AcceptInvitePage,
+  acceptInviteToken: AcceptInviteTokenPage,
   forgotPassword: ForgotPasswordPage,
   resetPassword: ResetPasswordPage,
   submitCase: SubmitCasePage,
@@ -159,6 +177,7 @@ function AppRoutes() {
     <Routes>
       {/* Public */}
       {publicRoutesOf('self')}
+      <Route element={<SiteLayout />}>{publicRoutesOf('site')}</Route>
       <Route element={<AuthLayout />}>{publicRoutesOf('auth')}</Route>
       <Route element={<PublicLayout />}>{publicRoutesOf('form')}</Route>
 

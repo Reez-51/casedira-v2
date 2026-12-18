@@ -20,9 +20,9 @@ export default function NotFound() {
       </p>
       <Button
         variant="primary"
-        onClick={() => navigate(authenticated ? PATHS.home : PATHS.login)}
+        onClick={() => navigate(authenticated ? PATHS.dashboard : PATHS.landing)}
       >
-        {authenticated ? 'Back to dashboard' : 'Go to sign in'}
+        {authenticated ? 'Back to dashboard' : 'Back to the home page'}
       </Button>
     </EmptyState>
   )

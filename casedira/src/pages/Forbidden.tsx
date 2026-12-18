@@ -19,7 +19,7 @@ export default function Forbidden({ access }: { access?: Access }) {
         Your account isn't allowed to open it. If you need it, ask a supervisor.
       </p>
       {needs && <p className="mb-3.5 text-xs">Needs: {needs}</p>}
-      <Button variant="primary" onClick={() => navigate(PATHS.home)}>
+      <Button variant="primary" onClick={() => navigate(PATHS.dashboard)}>
         Back to dashboard
       </Button>
     </EmptyState>

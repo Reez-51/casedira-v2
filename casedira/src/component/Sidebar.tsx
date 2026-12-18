@@ -2,6 +2,7 @@ import { NavLink, useLocation } from 'react-router-dom'
 import { PATHS, STAFF_ROUTES, type NavItem as NavMeta, type StaffRoute } from '../routes'
 import { useApp } from '../state/AppContext'
 import { useCan } from '../state/useCan'
+import BrandLogo from './BrandLogo'
 
 // The sidebar is the staff routes that have a `nav`; who sees which is decided by `access`.
 type NavRoute = StaffRoute & { nav: NavMeta }
@@ -28,7 +29,7 @@ function NavItem({ route, badge }: { route: NavRoute; badge?: number }) {
   return (
     <NavLink
       to={route.path}
-      end={route.path === PATHS.home || ownedByAnotherItem(route, pathname)}
+      end={route.path === PATHS.dashboard || ownedByAnotherItem(route, pathname)}
       className="flex items-center gap-[22px] rounded-[14px] px-5 py-4 text-left text-[17px] font-normal transition-colors duration-150 hover:bg-line aria-[current=page]:bg-brand-soft aria-[current=page]:text-brand phone:px-3.5 phone:py-2.5 phone:whitespace-nowrap"
     >
       <i className="w-5 shrink-0 text-center text-brand not-italic">{route.nav.icon}</i>
@@ -57,21 +58,7 @@ export default function Sidebar() {
     // where it rests (20px page margin + 14px shell padding), so it does not move at all when the page scrolls.
     <aside className="sticky top-[34px] flex h-[calc(100vh-68px)] flex-col gap-1.5 overflow-hidden rounded-[22px] bg-soft px-3.5 py-6 phone:static phone:h-auto phone:flex-row phone:overflow-visible phone:rounded-2xl phone:p-2">
       <div className="shrink-0 pt-1.5 pb-7 text-center text-brand phone:hidden">
-        <svg
-          className="mx-auto mb-1"
-          width="64"
-          height="36"
-          viewBox="0 0 64 36"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="3"
-          strokeLinecap="round"
-          aria-hidden="true"
-        >
-          <path d="M4 30C10 10 26 3 40 6c10 2 17 9 20 20" />
-          <path d="M14 30c5-9 14-14 24-13 8 1 12 6 14 13" />
-        </svg>
-        <b className="font-display text-2xl/tight font-bold tracking-[0.06em]">CASEDIRA</b>
+        <BrandLogo />
       </div>
 
       {/* -m-1 p-1: room for the 4px focus ring, which a scroll container would otherwise cut off at its edge. */}

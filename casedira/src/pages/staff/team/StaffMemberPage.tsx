@@ -35,7 +35,7 @@ export default function StaffMemberPage() {
   const { staffId = '' } = useParams()
   const can = useCan()
   const mayViewStaff = can({ all: ['view_staff'] })
-  const back = mayViewStaff ? { to: PATHS.staff, label: 'Back to staff' } : { to: PATHS.home, label: 'Back to dashboard' }
+  const back = mayViewStaff ? { to: PATHS.staff, label: 'Back to staff' } : { to: PATHS.dashboard, label: 'Back to dashboard' }
   const backLink = (
     <Link to={back.to} className={linkButtonClass()}>
       {back.label}

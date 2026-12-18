@@ -4,7 +4,7 @@ import Button from '../component/Button'
 import EmptyState from '../component/EmptyState'
 import { PATHS } from '../routes'
 
-const BACK_TO_DASHBOARD = { to: PATHS.home, label: 'Back to dashboard' }
+const BACK_TO_DASHBOARD = { to: PATHS.dashboard, label: 'Back to dashboard' }
 
 /**
  * Stand-in for screens that are not built yet. `back` is the button underneath: the dashboard by

@@ -90,7 +90,7 @@ What a person may do is the `permissions` object of `GET /auth/me`. Only keys th
 | 6 | `/submit/status` | Check on a submission | public | — | built |
 | 7 | `/apply` | Apply to become a paralegal | public | — | built |
 | 8 | `/apply/status` | Check on an application | public | — | built |
-| 9 | `/` | Dashboard | staff | any staff | working |
+| 9 | `/dashboard` | Dashboard | staff | any staff | working (moved from `/` on 2026-12-18; `/` is now the public landing page) |
 | 10 | `/cases` | Cases | staff | any staff | working |
 | 11 | `/cases/new` | New case | staff | `create_cases + view_all_cases` | built |
 | 12 | `/cases/:caseId` | Case: Overview | staff | any staff (server: "anyone who may see the case") | built |
@@ -116,6 +116,19 @@ What a person may do is the `permissions` object of `GET /auth/me`. Only keys th
 | 32 | `/faq` | FAQ | staff | any staff | placeholder · not in docs |
 | 33 | `/help` | Contact us / Help | staff | any staff | placeholder · not in docs |
 | 34 | `/logout` | Log out | staff | any staff | working |
+
+**Public website routes (added 2026-12-18, not part of the 2026-12-16 snapshot, so they are not numbered above).** They are this app's own pages: none of them is a documented backend workflow, so none has an endpoint of its own except the invitation hand-off. Details and the API gaps: [public-site.md](public-site.md).
+
+| Path | Name | Audience | Frame | Endpoint |
+|---|---|---|---|---|
+| `/` | Home (landing) | public, signed in or not | SiteLayout | none |
+| `/about` | About | public | SiteLayout | none |
+| `/features` | Features | public | SiteLayout | none |
+| `/how-it-works` | How it works | public | SiteLayout | none |
+| `/contact` | Contact | public | SiteLayout | **none exists** (the form hands a prepared email to the visitor's email app) |
+| `/privacy-policy` | Privacy policy (draft) | public | SiteLayout | none |
+| `/terms` | Terms and conditions (draft) | public | SiteLayout | none |
+| `/accept-invite/:token` | Accept invitation (path form) | public | AuthLayout | `POST /auth/accept-invite`, through a hand-off to `/accept-invite#token=…` |
 
 `*` (any other URL) shows the 404 page. A malformed id in a URL (not a UUID) is a 404 without calling the server. A signed-in person without the permission gets a "no access" page, not a redirect.
 
@@ -981,7 +994,7 @@ Send `{}`: no fields (the API wants a JSON body on every POST).
 
 Everything here is inside `RequireAuth` (sign-in) and `Layout` (sidebar + top bar), and each page is wrapped in `RequireAccess` (permission check). The server enforces the same rules whatever the client shows.
 
-### 9. `/` — Dashboard
+### 9. `/dashboard` — Dashboard
 
 | | |
 |---|---|

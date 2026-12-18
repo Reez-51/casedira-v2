@@ -49,10 +49,15 @@ describe('the route map', () => {
     }
   })
 
-  it('names every URL param like an id, because params are checked as UUIDs', () => {
-    for (const path of [...paths, PATHS.case]) {
+  it('names every staff URL param like an id, because params are checked as UUIDs', () => {
+    for (const path of [...STAFF_ROUTES.map((r) => r.path), PATHS.case]) {
       for (const [, name] of path.matchAll(/:(\w+)/g)) assert.match(name, /Id$/, `${path} :${name}`)
     }
+  })
+
+  it('has one public param, the invitation token, and it is not checked as an id', () => {
+    const named = PUBLIC_ROUTES.flatMap((r) => [...r.path.matchAll(/:(\w+)/g)].map((m) => `${r.path} :${m[1]}`))
+    assert.deepEqual(named, [`${PATHS.acceptInviteToken} :token`])
   })
 
   it('draws only the sign-in page itself, and the sign-in family has its card', () => {
@@ -60,8 +65,22 @@ describe('the route map', () => {
     assert.ok(PUBLIC_ROUTES.every((r) => r.page !== 'caseList' && r.page !== 'signedOut'))
   })
 
+  it('serves the public website at its own paths, in the site frame, and gives the dashboard its own path', () => {
+    const site = PUBLIC_ROUTES.filter((r) => r.layout === 'site').map((r) => r.path).sort()
+    assert.deepEqual(
+      site,
+      [PATHS.landing, PATHS.about, PATHS.features, PATHS.howItWorks, PATHS.contact, PATHS.privacy, PATHS.terms].sort(),
+    )
+    assert.equal(PATHS.landing, '/')
+    assert.notEqual(PATHS.dashboard, PATHS.landing)
+    // The landing page is public, never a staff route (a staff route would sit behind the sign-in guard).
+    assert.ok(!STAFF_ROUTES.some((r) => r.path === PATHS.landing))
+    // The website pages are not backed by the API, so each says so (`api` empty) rather than claiming an endpoint.
+    for (const r of PUBLIC_ROUTES.filter((r) => r.layout === 'site')) assert.deepEqual(r.api, [], r.path)
+  })
+
   it('keeps the case list pages in CASE_LIST_PATHS (search jumps to the dashboard from anywhere else)', () => {
-    assert.deepEqual([...CASE_LIST_PATHS].sort(), [PATHS.home, PATHS.cases].sort())
+    assert.deepEqual([...CASE_LIST_PATHS].sort(), [PATHS.dashboard, PATHS.cases].sort())
   })
 
   it('sends a redirect route to a real staff page, and only redirect routes carry a target', () => {
@@ -127,19 +146,19 @@ describe('returnPathFrom', () => {
 
   it('falls back to the dashboard', () => {
     for (const state of [null, undefined, {}, 'x', 5, { from: null }, { from: {} }, from(42), from(undefined)]) {
-      assert.equal(returnPathFrom(state), PATHS.home)
+      assert.equal(returnPathFrom(state), PATHS.dashboard)
     }
   })
 
   it('never leaves the site (open redirect)', () => {
     for (const bad of ['//evil.example', '///evil.example', 'https://evil.example/x', 'javascript:alert(1)', 'evil', '\\\\evil']) {
-      assert.equal(returnPathFrom(from(bad)), PATHS.home, bad)
+      assert.equal(returnPathFrom(from(bad)), PATHS.dashboard, bad)
     }
   })
 
   it('never returns to the sign-in or sign-out pages', () => {
-    assert.equal(returnPathFrom(from(PATHS.login)), PATHS.home)
-    assert.equal(returnPathFrom(from(PATHS.logout)), PATHS.home)
+    assert.equal(returnPathFrom(from(PATHS.login)), PATHS.dashboard)
+    assert.equal(returnPathFrom(from(PATHS.logout)), PATHS.dashboard)
   })
 
   it('ignores a search that is not a string', () => {

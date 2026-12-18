@@ -37,10 +37,55 @@
     ),
     linear-gradient(135deg, var(--color-primary-deep), var(--color-primary));
 
+  /* ---- The public website's presentation (see "Public website" in CLAUDE.md). All built from the palette above. ----
+     Display type: the hero title and the section titles. `text-display` / `text-title` set size AND line height. */
+  --text-display: clamp(2.5rem, 6.2vw, 4.75rem);
+  --text-display--line-height: 1.03;
+  --text-title: clamp(1.875rem, 3.7vw, 3.25rem);
+  --text-title--line-height: 1.08;
+  --text-story: clamp(1.75rem, 3vw, 2.75rem);
+  --text-story--line-height: 1.1;
+  --text-headline: clamp(2.25rem, 4.6vw, 3.75rem);
+  --text-headline--line-height: 1.06;
+
+  /* Layered, brand-tinted shadows: a hairline, a close shadow and a long soft one (never a flat grey blur).
+     float = a card lifted off a surface; window = the product window; button = a filled brand button. */
+  --shadow-float:
+    0 1px 1px color-mix(in srgb, var(--color-primary-deep) 6%, transparent),
+    0 6px 14px -4px color-mix(in srgb, var(--color-primary-deep) 10%, transparent),
+    0 22px 44px -14px color-mix(in srgb, var(--color-primary-deep) 18%, transparent);
+  --shadow-window:
+    0 2px 4px color-mix(in srgb, var(--color-primary-deep) 6%, transparent),
+    0 24px 48px -12px color-mix(in srgb, var(--color-primary-deep) 16%, transparent),
+    0 64px 120px -32px color-mix(in srgb, var(--color-primary-deep) 24%, transparent);
+  --shadow-button:
+    inset 0 1px 0 rgb(255 255 255 / 0.16),
+    0 1px 2px color-mix(in srgb, var(--color-primary-deep) 45%, transparent),
+    0 8px 16px -6px color-mix(in srgb, var(--color-primary) 50%, transparent);
+
+  /* The pale tinted glow behind the public site's hero (primary-light and primary only). */
+  --background-image-wash:
+    radial-gradient(58% 52% at 14% 0%, color-mix(in srgb, var(--color-primary-light) 40%, transparent), transparent 72%),
+    radial-gradient(48% 46% at 88% 6%, color-mix(in srgb, var(--color-primary) 16%, transparent), transparent 72%),
+    radial-gradient(44% 40% at 56% 34%, color-mix(in srgb, var(--color-primary-light) 24%, transparent), transparent 72%);
+
   --animate-shimmer: shimmer 1.2s infinite;
   @keyframes shimmer {
     to {
       background-position: -200% 0;
+    }
+  }
+
+  /* A short rise-and-fade for the hero as the page opens (`animate-rise`; switched off for reduced motion). */
+  --animate-rise: rise 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(16px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
     }
   }
 }
@@ -141,6 +186,13 @@
     }
   }
 
+  /* The public website draws its own full-width frame: no grey canvas, no 20px page margin. `SiteLayout`
+     sets the attribute while it is on screen and removes it after, so the staff shell keeps its frame. */
+  body[data-frame="none"] {
+    padding: 0;
+    background: var(--surface);
+  }
+
   /* Tailwind v4 no longer gives buttons a pointer cursor. */
   button:not(:disabled),
   [role="button"]:not(:disabled) {
@@ -175,6 +227,10 @@
      h1          700   the page title
      h2          600   section headings
      h3-h6       500   card and sub-headings
+
+   One more tier, opt-in: a heading marked `data-display` (the public site's hero title and section
+   titles, set in `text-display` / `text-title`) is tracked tighter, because large type needs it, and an
+   h1 is 600 instead of 700 at that size. Nothing else about a heading changes.
    ========================================================================== */
 h1,
 h2,
@@ -203,4 +259,11 @@ h6,
 [role="heading"] {
   font-weight: 500;
   letter-spacing: 0;
+}
+h1[data-display],
+h2[data-display] {
+  letter-spacing: -0.04em;
+}
+h1[data-display] {
+  font-weight: 600;
 }

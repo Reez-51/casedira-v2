@@ -16,17 +16,25 @@ import type { Access } from './permissions.ts'
 
 export const PATHS = {
   /* ---- public ---- */
+  landing: '/',
+  about: '/about',
+  features: '/features',
+  howItWorks: '/how-it-works',
+  contact: '/contact',
+  privacy: '/privacy-policy',
+  terms: '/terms',
   login: '/login',
   forgotPassword: '/forgot-password',
   resetPassword: '/reset-password',
   acceptInvite: '/accept-invite',
+  acceptInviteToken: '/accept-invite/:token',
   submit: '/submit',
   submitStatus: '/submit/status',
   apply: '/apply',
   applyStatus: '/apply/status',
 
   /* ---- staff ---- */
-  home: '/',
+  dashboard: '/dashboard',
   cases: '/cases',
   newCase: '/cases/new',
   case: '/cases/:caseId',
@@ -60,7 +68,15 @@ export const staffUrl = (id: string) => `/staff/${encodeURIComponent(id)}`
 /** Which page component a route renders. */
 export type PageKind =
   | 'login' // the existing sign-in form
-  | 'caseList' // the Dashboard (`/` and `/cases` share it on purpose)
+  | 'landing' // /: the public home page
+  | 'about' // /about
+  | 'features' // /features
+  | 'howItWorks' // /how-it-works
+  | 'contact' // /contact
+  | 'privacy' // /privacy-policy
+  | 'terms' // /terms
+  | 'acceptInviteToken' // /accept-invite/:token: hands the token to /accept-invite
+  | 'caseList' // the Dashboard (`/dashboard` and `/cases` share it on purpose)
   | 'signedOut' // the sign-out confirmation
   | 'redirect' // sends the visitor to `redirectTo` (an old path that moved)
   | 'forgotPassword' // /forgot-password: ask for a reset link
@@ -85,8 +101,12 @@ export type PageKind =
   | 'settings' // /settings
   | 'placeholder' // not built yet (no endpoint in the documentation)
 
-/** How a public route is framed. `self` = the page draws its own frame (the sign-in form). */
-export type PublicLayout = 'self' | 'auth' | 'form'
+/**
+ * How a public route is framed. `self` = the page draws its own frame (the sign-in form); `auth` = the
+ * white sign-in card; `form` = the site header and footer around a narrow column (the public forms);
+ * `site` = the site header and footer around full-width sections (the public website pages).
+ */
+export type PublicLayout = 'self' | 'auth' | 'form' | 'site'
 
 export interface RouteBase {
   /** A react-router path. `:params` are ids, and are checked before the page renders. */
@@ -123,6 +143,29 @@ export interface StaffRoute extends RouteBase {
 /* ---- public ---------------------------------------------------------------------------- */
 
 export const PUBLIC_ROUTES: readonly PublicRoute[] = [
+  /* The public website. Not backed by the API: static pages (the contact form has no endpoint; see
+     docs/public-site.md). They are open to everyone, signed in or not. */
+  {
+    path: PATHS.landing,
+    label: 'Home',
+    page: 'landing',
+    layout: 'site',
+    description: 'What CaseDira is, what it does, and where to start.',
+    api: [],
+  },
+  { path: PATHS.about, label: 'About', page: 'about', layout: 'site', api: [] },
+  { path: PATHS.features, label: 'Features', page: 'features', layout: 'site', api: [] },
+  { path: PATHS.howItWorks, label: 'How it works', page: 'howItWorks', layout: 'site', api: [] },
+  {
+    // There is no contact endpoint in the documentation: the form sends through a configured mailto: address.
+    path: PATHS.contact,
+    label: 'Contact',
+    page: 'contact',
+    layout: 'site',
+    api: [],
+  },
+  { path: PATHS.privacy, label: 'Privacy policy', page: 'privacy', layout: 'site', api: [] },
+  { path: PATHS.terms, label: 'Terms and conditions', page: 'terms', layout: 'site', api: [] },
   {
     path: PATHS.login,
     label: 'Sign in',
@@ -152,6 +195,16 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
     path: PATHS.acceptInvite,
     label: 'Accept invitation',
     page: 'acceptInvite',
+    layout: 'auth',
+    description: 'Activate your account by choosing a password.',
+    api: ['POST /auth/accept-invite'],
+  },
+  {
+    // The invitation link with the token in the PATH. The backend's emails use the #fragment form
+    // (`/accept-invite#token=...`); this one hands the token to that page and clears the address bar.
+    path: PATHS.acceptInviteToken,
+    label: 'Accept invitation',
+    page: 'acceptInviteToken',
     layout: 'auth',
     description: 'Activate your account by choosing a password.',
     api: ['POST /auth/accept-invite'],
@@ -201,7 +254,7 @@ export const STAFF_ROUTES: readonly StaffRoute[] = [
   /* The case list. The server returns only the cases the person may see (everyone may open the
      page; someone who may see none gets an empty list), so there is no `access` here. */
   {
-    path: PATHS.home,
+    path: PATHS.dashboard,
     label: 'Dashboard',
     page: 'caseList',
     nav: { icon: '⬢' },
@@ -433,7 +486,7 @@ export const CASE_SECTIONS: readonly CaseSection[] = [
 
 /* ---- derived ----------------------------------------------------------------------------- */
 
-/** Pages that show the case list. Typing in search from any other page jumps to PATHS.home. */
+/** Pages that show the case list. Typing in search from any other page jumps to PATHS.dashboard. */
 export const CASE_LIST_PATHS: string[] = STAFF_ROUTES.filter((r) => r.page === 'caseList').map(
   (r) => r.path,
 )
@@ -461,8 +514,8 @@ export function returnPathFrom(state: unknown): string {
   const pathname = typeof from?.pathname === 'string' ? from.pathname : ''
   const search = typeof from?.search === 'string' ? from.search : ''
 
-  if (!pathname.startsWith('/') || pathname.startsWith('//')) return PATHS.home
-  if (pathname === PATHS.login || pathname === PATHS.logout) return PATHS.home
+  if (!pathname.startsWith('/') || pathname.startsWith('//')) return PATHS.dashboard
+  if (pathname === PATHS.login || pathname === PATHS.logout) return PATHS.dashboard
   return pathname + search
 }
 

@@ -59,6 +59,10 @@ its other items (rewiring auth onto `src/http`, Redux adoption, offline write qu
 
 Requested by the owner as a stand-alone task. The card is built; **no AI service exists** (the OpenAPI document has no assistant, chat, summary or insight endpoint), so it is split: priorities and counts are worked out from the person's own cases and tasks by fixed rules (real data, labelled "not written by AI"), and insights, summaries and chat sit behind one interface (`src/ai/`) that is "not connected" until a backend exists. Write-up, the proposed contract and the data-protection decision for the owner: [ai-assistant.md](ai-assistant.md). Part of Session 4 (the Dashboard).
 
+## Public website and public routes (2026-12-18)
+
+Requested by the owner as a stand-alone task: the landing page, About, Features, How it works, Contact, Privacy policy, Terms and `/accept-invite/:token`. Built and stand-in-verified; **the staff dashboard moved from `/` to `/dashboard`** so `/` can be the public landing page. It was then redesigned after a design reference (premium SaaS presentation, brand palette kept): see public-site.md, "Visual design". Open items for the owner (contact endpoint, invitation lookup endpoint, lawyer review of the legal drafts, real contact details, copy review) are listed in [public-site.md](public-site.md). It does not change the ten sessions below; Session 3 (public portal) still needs the privacy notice text and version, which `/privacy-policy` is a draft toward.
+
 ## Invitation workflow (pulled forward from Sessions 2 and 8)
 
 Requested by the owner as a stand-alone task: the complete chain from sending an invitation to accepting it and signing in. Full write-up, contract and manual test steps: [invitations.md](invitations.md).
