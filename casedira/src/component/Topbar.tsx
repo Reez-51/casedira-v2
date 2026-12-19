@@ -74,8 +74,11 @@ export default function Topbar() {
   const staffRole = user?.title || user?.role || 'CaseDira staff'
 
   return (
+    // On a phone held upright (`narrow`) the top bar is three rows: the greeting with the bell at the right
+    // edge (the greeting takes the leftover width, `min-w-0` lets a long name wrap instead of pushing the bell
+    // off), the profile under it on the left, then the search. Wider than that, the single row is unchanged.
     <header className="flex flex-wrap items-center gap-3.5 rounded-[20px] border border-line bg-surface px-5 py-3 shadow-[0_4px_18px_rgba(0,0,0,0.05)]">
-      <div>
+      <div className="narrow:min-w-0 narrow:flex-1">
         <div className="text-[19px] text-mute">
           {hello},{' '}
           <b className="font-semibold text-ink">{greetingName}</b>
@@ -124,7 +127,7 @@ export default function Topbar() {
         )}
       </Link>
 
-      <div ref={userRef} className="relative">
+      <div ref={userRef} className="relative narrow:basis-full">
         <button
           type="button"
           className="flex items-center gap-2.5 text-left"
@@ -147,7 +150,7 @@ export default function Topbar() {
         {popOpen && (
           <div
             role="menu"
-            className="absolute top-14 right-0 z-10 min-w-[220px] rounded-[14px] border border-line bg-surface p-1.5 shadow-[0_10px_30px_rgba(0,0,0,0.18)]"
+            className="absolute top-14 right-0 z-10 min-w-[220px] narrow:right-auto narrow:left-0 rounded-[14px] border border-line bg-surface p-1.5 shadow-[0_10px_30px_rgba(0,0,0,0.18)]"
           >
             <div className="border-b border-line px-3 py-2.5">
               <p className="font-medium text-ink">{fullName}</p>

@@ -122,6 +122,9 @@
 /* Breakpoints (desktop-first, matching the original layout). */
 @custom-variant tablet (@media (max-width: 1100px));
 @custom-variant phone (@media (max-width: 860px));
+/* A phone held upright. Used only where `phone` is too wide a net: iPad portrait (768-860px) keeps the layout it
+   has, a phone does not (the top bar's bell, which goes to the right edge only here). */
+@custom-variant narrow (@media (max-width: 520px));
 
 /* Dark mode follows the OS, unless <html data-theme="light"> opts out;
    <html data-theme="dark"> forces it. Defined once here so `dark:` means the same
@@ -276,4 +279,25 @@ h2[data-display] {
 }
 h1[data-display] {
   font-weight: 600;
+}
+
+/* ==========================================================================
+   Form controls on a touch screen: never under 16px.
+   iOS Safari zooms the whole page in when a field whose text is under 16px takes focus, and it stays
+   zoomed after the person signs in: that was the "dashboard looks zoomed in, I have to pinch it out"
+   report (the sign-in fields were 14px, every other field 15px). The fix is the size, not the viewport
+   tag: `maximum-scale=1` / `user-scalable=no` would also stop the zoom, but they take pinch-zoom away
+   from people who need it, so the viewport tag stays `width=device-width, initial-scale=1`.
+
+   Deliberately NOT inside a @layer, for the same reason as the heading block above: a utility such as
+   `text-sm` on an input cannot undo it, so a new field cannot bring the zoom back. A mouse keeps the
+   sizes it has (`pointer: coarse` is touch only), and `iPhone` landscape is covered because it does not
+   depend on the width.
+   ========================================================================== */
+@media (pointer: coarse) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
 }
